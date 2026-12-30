@@ -39,13 +39,15 @@ suite, under the Apache 2.0 licence.
 | **Home** | Continue reading, your reading week and streak, today's reviews, the next book in a series, more by the author you are reading, subjects and collections |
 | **Two libraries** | What you choose from the PC (collections, authors, series, subjects or single books) and books stored only on the phone, browsed by book, author, series, collection or subject with filters |
 | **Reading** | EPUB, PDF and CBZ with the NB Books engine; paginated or scrolling, font, spacing and margins, table of contents |
+| **Audiobooks** | Download the audiobooks prepared on the PC and listen anywhere, with the text lighting up as it plays, chapters, speed, a sleep timer and lock screen controls; it continues where you left off on the PC |
+| **Read aloud and narrator** | The phone’s voices light up the sentence being read, and a pixel-art narrator can share the screen with the text |
 | **Annotations** | Highlights, underlines, notes and bookmarks anchored with the same Locator as the desktop |
 | **Offline** | Resumable, fingerprint-checked downloads; read without downloading from a self-trimming cache |
 | **Study** | Annotations, linked notes, vocabulary and spaced repetition that reaches the same state on both sides |
 | **Search** | By title on the phone; full-text across your whole library with the PC connected |
 | **Read on your PC** | The phone as the remote of the PC reader (pages, chapters, contents, annotations, voice, background sound, mode, text size, immersion, auto-scroll), the volume keys turning pages (Android), and the book moving between devices at the exact sentence |
 | **Profile** | Your photo and name, reading time, streak and finished books, and the storage each book takes |
-| **Personalisation** | The 100 suite themes, NB Books first, including paper themes for long reading; Spanish, English and Portuguese |
+| **Personalisation** | The 100 suite themes, NB Books first, including paper themes for long reading; Tonal, Soft and Crisp design languages; home screen widgets and 64 app icon colors on Android; Spanish, English and Portuguese |
 
 ## Privacy guarantees
 
@@ -75,28 +77,32 @@ More detail in [docs/architecture](docs/architecture/README.md) (Spanish).
 
 ## Screenshots and video
 
-[![NB Books Mobile V1](docs/assets/screenshots/demo-poster.webp)](docs/assets/video/nb-books-mobile-demo.mp4)
+[![A short tour of NB Books Mobile](docs/assets/screenshots/demo-poster.webp)](docs/assets/video/nb-books-mobile-demo.mp4)
 
-*A visual tour of V1 with Nate’s fictional profile. ([MP4](docs/assets/video/nb-books-mobile-demo.mp4)).*
+*A short tour with a fictional profile. ([MP4](docs/assets/video/nb-books-mobile-demo.mp4)).*
 
-| Home | Library | Book |
+| Home | Library | Bookcase |
 |---|---|---|
-| ![Home: continue reading, the reading week and suggestions from the library](docs/assets/screenshots/home.webp) | ![Library: books with filters, and shelves by author, series, collection and subject](docs/assets/screenshots/library.webp) | ![A book: actions, progress on each device, annotations and the rest of its series](docs/assets/screenshots/book.webp) |
+| ![Home: continue reading, the reading week and suggestions from the library](docs/assets/screenshots/home.webp) | ![Library: books with filters, and shelves by author, series, collection and subject](docs/assets/screenshots/library.webp) | ![The library as a wooden bookcase](docs/assets/screenshots/bookcase.webp) |
 
-| Reading | Reading controls | Study |
+| Book | Reading | Reading controls |
 |---|---|---|
-| ![The reader with the chapter and page at the bottom](docs/assets/screenshots/reader.webp) | ![Reading controls in the colours of the page, with the position bar](docs/assets/screenshots/reader-controls.webp) | ![Annotations grouped by book with filters](docs/assets/screenshots/study.webp) |
+| ![A book: actions, progress on each device, annotations and the rest of its series](docs/assets/screenshots/book.webp) | ![The reader with the chapter and page at the bottom](docs/assets/screenshots/reader.webp) | ![Reading controls in the colours of the page, with the position bar](docs/assets/screenshots/reader-controls.webp) |
 
-| Search | Profile | Read on PC |
+| Audiobooks | Listening | Narrator |
 |---|---|---|
-| ![Search in the phone and inside every book on the PC](docs/assets/screenshots/search.webp) | ![Profile with reading time, streak and the week](docs/assets/screenshots/profile.webp) | ![The phone as the remote of the PC reader](docs/assets/screenshots/remote.webp) |
+| ![Audiobooks prepared on the PC, on the phone](docs/assets/screenshots/audiobooks.webp) | ![An audiobook playing with the text following the voice](docs/assets/screenshots/listening.webp) | ![The on-screen narrator sharing the screen with the text](docs/assets/screenshots/narrator.webp) |
 
-| Authors | An author | Themes |
+| Read on PC | Study | Search |
 |---|---|---|
-| ![Authors of the library, each with the cover of their books](docs/assets/screenshots/shelves.webp) | ![An author page with their books on the phone](docs/assets/screenshots/author.webp) | ![Sixty-seven themes, four of them paper themes for long reading](docs/assets/screenshots/themes.webp) |
+| ![The phone as the remote of the PC reader](docs/assets/screenshots/remote.webp) | ![Cards, notes and annotations](docs/assets/screenshots/study.webp) | ![Search in the phone and inside every book on the PC](docs/assets/screenshots/search.webp) |
 
-The books in these images are public-domain editions from [Project Gutenberg](https://www.gutenberg.org), read from NB
-Books on a PC. *Little Nemo in Slumberland* (1905), by Winsor McCay, comes from Wikimedia Commons.
+| An author | Profile | Themes |
+|---|---|---|
+| ![An author page with their books on the phone](docs/assets/screenshots/author.webp) | ![Profile with reading time, streak and the week](docs/assets/screenshots/profile.webp) | ![Themes and design languages](docs/assets/screenshots/themes.webp) |
+
+The books in these images are public-domain editions from [Project Gutenberg](https://www.gutenberg.org), synced from
+NB Books on a PC. The profile is fictional.
 
 ## Quick install
 
@@ -105,17 +111,17 @@ Download from the release page and verify against `SHA256SUMS` and its Ed25519 s
 
 | Device | Package |
 |---|---|
-| Most Android phones (64-bit) | `NB-Books-Mobile-1.0.0-arm64-v8a.apk` |
-| Older 32-bit Android phones | `NB-Books-Mobile-1.0.0-armeabi-v7a.apk` |
-| Android emulators, Intel/AMD Chromebooks | `NB-Books-Mobile-1.0.0-x86_64.apk` |
-| Any Android device | `NB-Books-Mobile-1.0.0-universal.apk` |
-| iPhone and iPad | `NB-Books-Mobile-1.0.0-ios-unsigned.ipa` (**untested**) |
+| Most Android phones (64-bit) | `NB-Books-Mobile-1.1.0-arm64-v8a.apk` |
+| Older 32-bit Android phones | `NB-Books-Mobile-1.1.0-armeabi-v7a.apk` |
+| Android emulators, Intel/AMD Chromebooks | `NB-Books-Mobile-1.1.0-x86_64.apk` |
+| Any Android device | `NB-Books-Mobile-1.1.0-universal.apk` |
+| iPhone and iPad | `NB-Books-Mobile-1.1.0-ios-unsigned.ipa` (**untested**) |
 
 Android 7.0 or later is the verified platform. The iOS build is published **untested on a real device**, without an
 Apple signature and without PDF support: you need to sign it yourself to install it. The volume keys in Read on PC
 and the in-app updater are Android-only.
 
-You also need [NB Books](https://github.com/nb-digital-hq/nb-books) 1.0 or later on your PC, on the same network.
+You also need [NB Books](https://github.com/nb-digital-hq/nb-books) 1.0 or later on your PC, on the same network; audiobooks need 1.1.
 
 To build from source:
 

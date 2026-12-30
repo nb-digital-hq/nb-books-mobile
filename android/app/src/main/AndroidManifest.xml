@@ -11,11 +11,24 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- Instalar la versión nueva descargada desde Ajustes, Acerca de. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Audiolibros: seguir sonando con la pantalla apagada. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Música de lectura: proveedor de NB Sound Mobile, protegido por firma de la suite. -->
+    <uses-permission android:name="com.nbsound.nb_sound_mobile.permission.SUITE"/>
 
     <!-- El lector de QR abre la cámara sin audio: lo que el plugin de cámara declara de más se retira. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <!-- Puente con NB Hub Mobile (integración de la suite 1.1): solo lo abren las
+         apps firmadas con un certificado de la suite NB (res/values/nb_suite_certs.xml;
+         cada app tiene su propia clave). -->
+    <permission
+        android:name="com.nbbooks.nb_books_mobile.permission.SUITE"
+        android:protectionLevel="signature|knownSigner"
+        android:knownCerts="@array/nb_suite_certs" />
     <application
         android:label="NB Books"
         android:name="${applicationName}"
@@ -23,7 +36,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher">
         <activity
-            android:name=".MainActivity"
+            android:name=".PrincipalActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -39,11 +52,905 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
         </activity>
+        <!-- iconos: inicio -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_acero_azul"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_acero_azul"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_amanecer_sintetico"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_amanecer_sintetico"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_ambar_calido"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_ambar_calido"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_arcilla_calida"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_arcilla_calida"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_arcilla_nocturna"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_arcilla_nocturna"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_aurora_boreal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_aurora_boreal"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_aurora_rosa"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_aurora_rosa"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_blanco_editorial"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_blanco_editorial"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_bosque_mistico"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_bosque_mistico"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_bruma_artica"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_bruma_artica"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_cafe_nocturno"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_cafe_nocturno"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_carbono"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_carbono"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_carmesi_nocturno"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_carmesi_nocturno"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_cielo_coral"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_cielo_coral"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_circuito_verde"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_circuito_verde"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_cobalto_night"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_cobalto_night"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_cobre_oxidado"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_cobre_oxidado"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_coral_sunrise"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_coral_sunrise"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_cosmic_latte"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_cosmic_latte"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_crepusculo_violeta"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_crepusculo_violeta"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_desierto_dorado"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_desierto_dorado"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_electrico_voltaje"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_electrico_voltaje"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_esmeralda"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_esmeralda"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_frambuesa_dark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_frambuesa_dark"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_fuego_solar"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_fuego_solar"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_galaxia"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_galaxia"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_glacial"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_glacial"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_grafito_radioactivo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_grafito_radioactivo"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_hielo_oled"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_hielo_oled"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_indigo_profundo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_indigo_profundo"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_jade_nocturno"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_jade_nocturno"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_lava"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_lava"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_lima_suave"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_lima_suave"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_magma_violeta"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_magma_violeta"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_marfil_grafito"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_marfil_grafito"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_medianoche"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_medianoche"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_menta_fresh"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_menta_fresh"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_negro_puro"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_negro_puro"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_neon_citrico"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_neon_citrico"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_nieve"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_nieve"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_noche_arcade"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_noche_arcade"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_obsidiana_neon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_obsidiana_neon"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_ocean_profundo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_ocean_profundo"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_oro_liquido"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_oro_liquido"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_oro_negro"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_oro_negro"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_oscuro_profundo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_oscuro_profundo"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_plasma_morado"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_plasma_morado"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_prisma"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_prisma"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_rosa_polar"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_rosa_polar"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_rosa_quimera"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_rosa_quimera"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_sakura_nocturno"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_sakura_nocturno"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_sangre_dragon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_sangre_dragon"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_selva_neon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_selva_neon"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_sepia"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_sepia"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_sombra_lima"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_sombra_lima"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_terminal_verde"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_terminal_verde"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_tinta_marina"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_tinta_marina"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_titanio"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_titanio"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_turquesa_electrica"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_turquesa_electrica"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_ultra_violeta"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_ultra_violeta"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_vampiro_royal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_vampiro_royal"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_violeta_laser"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_violeta_laser"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icono_zafiro_medianoche"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_zafiro_medianoche"
+            android:targetActivity=".PrincipalActivity">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- iconos: fin -->
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -58,6 +965,57 @@
         <meta-data
             android:name="android.webkit.WebView.EnableSafeBrowsing"
             android:value="false" />
+        <!-- audio_service: servicio de reproducción en primer plano. -->
+        <service
+            android:name="com.ryanheise.audioservice.AudioService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="true"
+            tools:ignore="Instantiatable">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService"/>
+            </intent-filter>
+        </service>
+
+        <!-- audio_service: botones de medios (auriculares / lockscreen). -->
+        <receiver
+            android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+            android:exported="true"
+            tools:ignore="Instantiatable">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+            </intent-filter>
+        </receiver>
+        <!-- Widgets de la pantalla de inicio: se pintan con el tema de la app. -->
+        <receiver
+            android:name=".widget.LecturaWidget"
+            android:label="@string/widget_lectura"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_lectura_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.EscuchaWidget"
+            android:label="@string/widget_escucha"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_escucha_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.OrdenDeWidget"
+            android:exported="false" />
+        <provider
+            android:name=".SuitePuente"
+            android:authorities="com.nbbooks.nb_books_mobile.suite"
+            android:exported="true"
+            android:permission="com.nbbooks.nb_books_mobile.permission.SUITE" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -65,6 +1023,14 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- NB Hub Mobile: comprobar si está instalado y abrirlo para el vínculo único de NB Mesh. -->
+        <package android:name="com.nbhub.nb_hub_mobile"/>
+        <!-- NB Sound Mobile: listas de reproducción para la música de lectura (opcional). -->
+        <package android:name="com.nbsound.nb_sound_mobile"/>
+        <!-- "Leer en voz alta": desde Android 11, sin esto no se ve el motor de voz del teléfono. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

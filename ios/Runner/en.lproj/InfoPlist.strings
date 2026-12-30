@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "NB Books uses the camera only to scan the pairing code shown on your computer.";
+"NSLocalNetworkUsageDescription" = "NB Books looks for your computer on the local network to sync books and progress, without going through the internet.";

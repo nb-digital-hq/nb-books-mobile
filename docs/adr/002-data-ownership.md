@@ -30,6 +30,8 @@ Alternativa 3:
 | Sesiones de lectura y vocabulario | Quien las crea | En los dos sentidos | Son registros que se añaden |
 | Repaso espaciado | Nadie: el estado se deriva | Viaja el registro de repasos | Cada lado recalcula SM-2 con el registro completo y obtiene el mismo resultado |
 | Tarjetas y resúmenes generados | PC | PC → teléfono | Los genera el PC |
+| Tarjetas propias | Quien la escribe | Los dos sentidos | Gana la última edición. Quitarla en un lado la quita en el otro |
+| Correcciones de nombres | PC | El teléfono envía el cambio, no el resultado | Los dos aplican la misma función del motor compartido, en el orden en que llegan |
 | Notas enlazadas | PC | El teléfono crea y propone cambios | El cambio lleva la revisión que vio el teléfono; si la nota cambió en el PC, entra como nota nueva y se avisa |
 | Libros del teléfono, su dato y las preferencias | Teléfono | No salen | |
 

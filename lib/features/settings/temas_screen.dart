@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/i18n.dart';
 import '../../shared/theme/nb_colors.dart';
+import '../../shared/theme/nb_estilo.dart';
 import '../../shared/theme/nb_theme.dart';
 import '../../shared/theme/nb_tokens.dart';
 import '../../shared/theme/theme_controller.dart';
 import '../../shared/widgets/auto_fit_text.dart';
 import '../../shared/widgets/chip_pill.dart';
+import '../../shared/widgets/fila_horizontal.dart';
 import '../../shared/widgets/sub_header.dart';
 
 /// Grupo propio de esta app en el catálogo de la suite.
@@ -70,29 +72,23 @@ class _TemasScreenState extends ConsumerState<TemasScreen> {
         child: Column(
           children: <Widget>[
             SubHeader(title: tr('Temas')),
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: NbSpace.gutter),
-                children: <Widget>[
-                  for (final String g in grupos) ...<Widget>[
-                    ChipPill(
-                      label: nombreGrupo(g),
-                      active: _filtro == g,
-                      onTap: () => setState(() => _filtro = g),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
+            FilaHorizontal(
+              padding: const EdgeInsets.symmetric(horizontal: NbSpace.gutter),
+              children: <Widget>[
+                for (final String g in grupos)
                   ChipPill(
-                    label: tr('Todos ({n})', <String, Object?>{
-                      'n': kNbThemes.length,
-                    }),
-                    active: _filtro == 'todos',
-                    onTap: () => setState(() => _filtro = 'todos'),
+                    label: nombreGrupo(g),
+                    active: _filtro == g,
+                    onTap: () => setState(() => _filtro = g),
                   ),
-                ],
-              ),
+                ChipPill(
+                  label: tr('Todos ({n})', <String, Object?>{
+                    'n': kNbThemes.length,
+                  }),
+                  active: _filtro == 'todos',
+                  onTap: () => setState(() => _filtro = 'todos'),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             Expanded(
@@ -152,9 +148,7 @@ class _ThemeChip extends StatelessWidget {
         // Sin borde en reposo: la jerarquía la da el tono de la superficie.
         color: active ? c.soft : c.bg2,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            NbRadius.tileOf(papel: def.papel),
-          ),
+          borderRadius: BorderRadius.circular(context.estilo.radioFila),
           side: active
               ? BorderSide(color: c.accent, width: 1.5)
               : BorderSide.none,

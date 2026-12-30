@@ -89,11 +89,11 @@ int compararVersiones(String a, String b) {
   return 0;
 }
 
-/// Elige el APK para un dispositivo con [abis] (en orden de preferencia). Se usa
-/// SIEMPRE el APK de la ABI: con `--split-per-abi` su versionCode es mayor que el
-/// del universal, así que el universal nunca podría instalarse encima de una
-/// instalación por ABI. Solo si la publicación no trae APK por ABI se recurre al
-/// universal. Pura y testeable.
+/// Elige el APK para un dispositivo con [abis] (en orden de preferencia): el de su
+/// ABI, que pesa la tercera parte. Se instala encima de cualquier otro, también del
+/// universal, porque todos los APK de una versión llevan el mismo versionCode (ver
+/// `android/app/build.gradle.kts`). Solo si la publicación no trae APK por ABI se
+/// recurre al universal. Pura y testeable.
 ApkPublicado? elegirApk(List<ApkPublicado> apks, List<String> abis) {
   for (final String abi in abis) {
     for (final ApkPublicado a in apks) {

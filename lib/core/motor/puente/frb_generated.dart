@@ -4,14 +4,11 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
-
 import 'dart:async';
 import 'dart:convert';
-
 import 'frb_generated.dart';
 import 'frb_generated.io.dart'
     if (dart.library.js_interop) 'frb_generated.web.dart';
-
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// Main entrypoint of the Rust API
@@ -71,7 +68,7 @@ class MotorNativo
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1575892907;
+  int get rustContentHash => -1220342248;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -85,12 +82,30 @@ class MotorNativo
 abstract class MotorNativoApi extends BaseApi {
   Future<String> crateApiAbrir({required String ruta, required String tipo});
 
+  double crateApiAvanzar({
+    required double alcance,
+    required double desde,
+    required double hasta,
+  });
+
   Future<String> crateApiCapaDeTexto({
     required BigInt id,
     required String posicion,
   });
 
   void crateApiCerrar({required BigInt id});
+
+  Future<String> crateApiComponerRetos({
+    required String entrada,
+    required int semilla,
+    required int limite,
+  });
+
+  Future<String> crateApiCorregirNombre({
+    required String corregido,
+    required String nombre,
+    required String cambio,
+  });
 
   Future<String> crateApiFragmentos({required BigInt id, required int maximo});
 
@@ -102,6 +117,7 @@ abstract class MotorNativoApi extends BaseApi {
     required BigInt id,
     required String cita,
     double? pista,
+    String? antes,
   });
 
   Future<String> crateApiLocatorEn({
@@ -116,9 +132,23 @@ abstract class MotorNativoApi extends BaseApi {
     required String tipo,
   });
 
+  Future<String> crateApiPasajesDe({
+    required BigInt id,
+    required String nombre,
+    String? otro,
+    double? hasta,
+    required String corregido,
+  });
+
   Future<String> crateApiPintar({required BigInt id, required String posicion});
 
   void crateApiPreparar({required String cache});
+
+  Future<String> crateApiQuienEsQuien({
+    required BigInt id,
+    double? hasta,
+    required String corregido,
+  });
 
   Future<String> crateApiReproducirRepasos({required String entrada});
 
@@ -182,6 +212,37 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
       const TaskConstMeta(debugName: "abrir", argNames: ["ruta", "tipo"]);
 
   @override
+  double crateApiAvanzar({
+    required double alcance,
+    required double desde,
+    required double hasta,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_f_64(alcance, serializer);
+          sse_encode_f_64(desde, serializer);
+          sse_encode_f_64(hasta, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_f_64,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiAvanzarConstMeta,
+        argValues: [alcance, desde, hasta],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiAvanzarConstMeta => const TaskConstMeta(
+    debugName: "avanzar",
+    argNames: ["alcance", "desde", "hasta"],
+  );
+
+  @override
   Future<String> crateApiCapaDeTexto({
     required BigInt id,
     required String posicion,
@@ -195,7 +256,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 2,
+            funcId: 3,
             port: port_,
           );
         },
@@ -222,7 +283,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(id, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -239,6 +300,78 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
       const TaskConstMeta(debugName: "cerrar", argNames: ["id"]);
 
   @override
+  Future<String> crateApiComponerRetos({
+    required String entrada,
+    required int semilla,
+    required int limite,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(entrada, serializer);
+          sse_encode_u_32(semilla, serializer);
+          sse_encode_u_32(limite, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_fallo_del_motor,
+        ),
+        constMeta: kCrateApiComponerRetosConstMeta,
+        argValues: [entrada, semilla, limite],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiComponerRetosConstMeta => const TaskConstMeta(
+    debugName: "componer_retos",
+    argNames: ["entrada", "semilla", "limite"],
+  );
+
+  @override
+  Future<String> crateApiCorregirNombre({
+    required String corregido,
+    required String nombre,
+    required String cambio,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(corregido, serializer);
+          sse_encode_String(nombre, serializer);
+          sse_encode_String(cambio, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_fallo_del_motor,
+        ),
+        constMeta: kCrateApiCorregirNombreConstMeta,
+        argValues: [corregido, nombre, cambio],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiCorregirNombreConstMeta => const TaskConstMeta(
+    debugName: "corregir_nombre",
+    argNames: ["corregido", "nombre", "cambio"],
+  );
+
+  @override
   Future<String> crateApiFragmentos({required BigInt id, required int maximo}) {
     return handler.executeNormal(
       NormalTask(
@@ -249,7 +382,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 7,
             port: port_,
           );
         },
@@ -277,7 +410,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 8,
             port: port_,
           );
         },
@@ -304,7 +437,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 9,
             port: port_,
           );
         },
@@ -327,6 +460,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
     required BigInt id,
     required String cita,
     double? pista,
+    String? antes,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -335,10 +469,11 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           sse_encode_u_64(id, serializer);
           sse_encode_String(cita, serializer);
           sse_encode_opt_box_autoadd_f_64(pista, serializer);
+          sse_encode_opt_String(antes, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 10,
             port: port_,
           );
         },
@@ -347,7 +482,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           decodeErrorData: sse_decode_fallo_del_motor,
         ),
         constMeta: kCrateApiLocatorDeCitaConstMeta,
-        argValues: [id, cita, pista],
+        argValues: [id, cita, pista, antes],
         apiImpl: this,
       ),
     );
@@ -355,7 +490,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
 
   TaskConstMeta get kCrateApiLocatorDeCitaConstMeta => const TaskConstMeta(
     debugName: "locator_de_cita",
-    argNames: ["id", "cita", "pista"],
+    argNames: ["id", "cita", "pista", "antes"],
   );
 
   @override
@@ -372,7 +507,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 11,
             port: port_,
           );
         },
@@ -402,7 +537,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 12,
             port: port_,
           );
         },
@@ -434,7 +569,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 13,
             port: port_,
           );
         },
@@ -453,6 +588,46 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
       const TaskConstMeta(debugName: "metadatos", argNames: ["ruta", "tipo"]);
 
   @override
+  Future<String> crateApiPasajesDe({
+    required BigInt id,
+    required String nombre,
+    String? otro,
+    double? hasta,
+    required String corregido,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(id, serializer);
+          sse_encode_String(nombre, serializer);
+          sse_encode_opt_String(otro, serializer);
+          sse_encode_opt_box_autoadd_f_64(hasta, serializer);
+          sse_encode_String(corregido, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_fallo_del_motor,
+        ),
+        constMeta: kCrateApiPasajesDeConstMeta,
+        argValues: [id, nombre, otro, hasta, corregido],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPasajesDeConstMeta => const TaskConstMeta(
+    debugName: "pasajes_de",
+    argNames: ["id", "nombre", "otro", "hasta", "corregido"],
+  );
+
+  @override
   Future<String> crateApiPintar({
     required BigInt id,
     required String posicion,
@@ -466,7 +641,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 15,
             port: port_,
           );
         },
@@ -491,7 +666,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(cache, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -508,6 +683,42 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
       const TaskConstMeta(debugName: "preparar", argNames: ["cache"]);
 
   @override
+  Future<String> crateApiQuienEsQuien({
+    required BigInt id,
+    double? hasta,
+    required String corregido,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(id, serializer);
+          sse_encode_opt_box_autoadd_f_64(hasta, serializer);
+          sse_encode_String(corregido, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_fallo_del_motor,
+        ),
+        constMeta: kCrateApiQuienEsQuienConstMeta,
+        argValues: [id, hasta, corregido],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQuienEsQuienConstMeta => const TaskConstMeta(
+    debugName: "quien_es_quien",
+    argNames: ["id", "hasta", "corregido"],
+  );
+
+  @override
   Future<String> crateApiReproducirRepasos({required String entrada}) {
     return handler.executeNormal(
       NormalTask(
@@ -517,7 +728,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 18,
             port: port_,
           );
         },
@@ -551,7 +762,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 19,
             port: port_,
           );
         },
@@ -583,7 +794,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 20,
             port: port_,
           );
         },
@@ -619,7 +830,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 21,
             port: port_,
           );
         },
@@ -645,7 +856,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_String,
@@ -667,7 +878,7 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_32,
@@ -720,6 +931,12 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Uint8List;
+  }
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_String(raw);
   }
 
   @protected
@@ -795,6 +1012,17 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
     // Codec=Sse (Serialization based), see doc to use other codecs
     final len_ = sse_decode_i_32(deserializer);
     return deserializer.buffer.getUint8List(len_);
+  }
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
   }
 
   @protected
@@ -887,6 +1115,16 @@ class MotorNativoApiImpl extends MotorNativoApiImplPlatform
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putUint8List(self);
+  }
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_String(self, serializer);
+    }
   }
 
   @protected

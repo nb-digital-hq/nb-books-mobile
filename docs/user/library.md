@@ -26,9 +26,15 @@ Las pestañas son la forma de ordenar los libros: **Libros**, **Autores**, **Ser
 **Materias**; con el PC emparejado, **Todo el PC** enseña su catálogo entero sin copiarlo.
 
 En Libros, los filtros de arriba eligen qué se ve: todos, leyendo, sin empezar, terminados, descargados o del
-teléfono. Debajo, el orden (añadidos o leídos recientemente, título o autor) y el cambio entre cuadrícula y lista.
-Cada portada lleva lo leído en una franja y si está descargado. Un libro abierto alguna vez cuenta como empezado,
-aunque vaya por menos del 1 %.
+teléfono. Debajo, el orden (añadidos o leídos recientemente, título o autor) y cómo ver los libros: en cuadrícula, en lista o como
+**librero**, un mueble con los lomos de tus libros. Cada lomo toma los colores de su portada y es más ancho cuanto más
+largo es el libro. Al elegirlo aparecen su madera y su decoración. Tocar un lomo abre el libro; mantenerlo pulsado dice
+su título entero.
+Cada portada lleva lo leído en una franja y si está descargado. Un libro cuenta como empezado desde el 1 % y como
+terminado desde el 99 %, igual que en el PC: abrirlo para curiosear no lo pone en "Leyendo".
+
+Los tres puntos de arriba traen lo demás: elegir libros del PC, descargarlos todos, añadir los del teléfono y
+mostrarlos u ocultarlos. Mientras se descargan todos, una barra dice cuántos van, con su pausa y su cancelación.
 
 Tocar un autor, una serie, una colección o una materia abre su estantería. Las series se ven en orden, con el número
 de cada libro.

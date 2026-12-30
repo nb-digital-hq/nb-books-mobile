@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'nb_colors.dart';
-import 'nb_tokens.dart';
+import 'nb_estilo.dart';
 
 part 'temas_suite.dart';
 
@@ -63,8 +63,8 @@ NbColors _buildColors({
 }) {
   final Color accent = Color(acento);
   final Color bordeC = Color(borde);
-  // Tinta legible sobre el acento según su luminancia.
-  final Color ink = accent.computeLuminance() > 0.55
+  // Sobre el acento, la tinta que mejor se lee: en 0,18 contrastan igual las dos.
+  final Color ink = accent.computeLuminance() > 0.18
       ? const Color(0xFF0A0A0A)
       : const Color(0xFFFFFFFF);
   return NbColors(
@@ -156,9 +156,10 @@ NbThemeDef nbThemeByKey(String key) =>
 
 /// Construye el [ThemeData] de la app a partir de la clave de tema [key].
 abstract final class NbTheme {
-  static ThemeData build(String key) {
+  static ThemeData build(String key, [NbLenguaje lenguaje = NbLenguaje.tonal]) {
     final NbThemeDef def = nbThemeByKey(key);
     final NbColors c = def.colors;
+    final NbEstilo e = NbEstilo.de(lenguaje, papel: def.papel);
     final Brightness brightness = def.brightness;
     final ColorScheme scheme = ColorScheme.fromSeed(
       seedColor: c.accent,
@@ -177,7 +178,41 @@ abstract final class NbTheme {
       canvasColor: c.bg,
       fontFamily: NbFonts.ui,
       splashFactory: InkSparkle.splashFactory,
-      extensions: <ThemeExtension<dynamic>>[c],
+      extensions: <ThemeExtension<dynamic>>[c, e],
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: _formaBoton(e)),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: _formaBoton(e),
+          side: BorderSide(color: c.line2),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: _formaBoton(e)),
+      ),
+      inputDecorationTheme: _campos(c, e),
+      switchTheme: _interruptores(c, e),
+      tabBarTheme: _pestanas(c, e),
+      chipTheme: ChipThemeData(
+        shape: e.formaChip(side: BorderSide(color: c.line2)),
+        side: BorderSide(color: c.line2),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: c.bg2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(e.radioHoja),
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: c.bg2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(e.radioHoja),
+          side: e.bordeTarjeta ? BorderSide(color: c.line) : BorderSide.none,
+        ),
+      ),
       textTheme: _textTheme(c),
       iconTheme: IconThemeData(color: c.text, size: 22),
       dividerColor: c.line,
@@ -186,10 +221,8 @@ abstract final class NbTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            NbRadius.cardOf(papel: def.papel),
-          ),
-          side: def.papel ? BorderSide(color: c.line) : BorderSide.none,
+          borderRadius: BorderRadius.circular(e.radioTarjeta),
+          side: e.bordeTarjeta ? BorderSide(color: c.line) : BorderSide.none,
         ),
       ),
       scrollbarTheme: ScrollbarThemeData(
@@ -210,10 +243,110 @@ abstract final class NbTheme {
           fontWeight: FontWeight.w600,
           color: c.bg,
         ),
-        actionTextColor: c.accent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        // Sobre el color del texto el acento no se lee: la acción usa el fondo.
+        actionTextColor: c.bg,
+        shape: e.formaControl(),
         insetPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
         elevation: 4,
+      ),
+    );
+  }
+
+  /// Tonal usa cápsulas; Suave y Nítido, esquinas de control contenidas.
+  static OutlinedBorder _formaBoton(NbEstilo e) =>
+      e.lenguaje == NbLenguaje.tonal ? const StadiumBorder() : e.formaControl();
+
+  /// Las pestañas señalan la activa como la barra de abajo: subrayado tonal, cápsula en
+  /// Suave y trazo corto en Nítido.
+  static TabBarThemeData _pestanas(NbColors c, NbEstilo e) => TabBarThemeData(
+    labelColor: c.accent,
+    unselectedLabelColor: c.text2,
+    dividerColor: c.line,
+    indicatorSize: e.lenguaje == NbLenguaje.suave
+        ? TabBarIndicatorSize.tab
+        : TabBarIndicatorSize.label,
+    indicator: switch (e.lenguaje) {
+      NbLenguaje.tonal => UnderlineTabIndicator(
+        borderSide: BorderSide(color: c.accent, width: 3),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+      ),
+      NbLenguaje.suave => ShapeDecoration(
+        color: c.soft,
+        shape: const _CapsulaDePestana(),
+      ),
+      NbLenguaje.nitido => UnderlineTabIndicator(
+        borderSide: BorderSide(color: c.accent, width: 2),
+        insets: const EdgeInsets.symmetric(horizontal: 6),
+      ),
+    },
+  );
+
+  /// El relleno es el tono más alto, para que se vea también en hojas y diálogos.
+  /// Tonal y Suave rellenan el campo; Nítido lo marca con un trazo inferior
+  /// que se refuerza con el acento al enfocarlo.
+  static InputDecorationTheme _campos(NbColors c, NbEstilo e) {
+    if (e.campoSubrayado) {
+      final BorderRadius arriba = BorderRadius.vertical(
+        top: Radius.circular(e.radioControl),
+      );
+      return InputDecorationTheme(
+        filled: true,
+        fillColor: c.bg3,
+        border: UnderlineInputBorder(
+          borderRadius: arriba,
+          borderSide: BorderSide(color: c.line2),
+        ),
+        enabledBorder: UnderlineInputBorder(
+          borderRadius: arriba,
+          borderSide: BorderSide(color: c.line2),
+        ),
+        focusedBorder: UnderlineInputBorder(
+          borderRadius: arriba,
+          borderSide: BorderSide(color: c.accent, width: 2),
+        ),
+      );
+    }
+    final OutlineInputBorder sinBorde = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(
+        e.lenguaje == NbLenguaje.tonal ? 14 : e.radioControl,
+      ),
+      borderSide: e.papel ? BorderSide(color: c.line2) : BorderSide.none,
+    );
+    return InputDecorationTheme(
+      filled: true,
+      fillColor: c.bg3,
+      border: sinBorde,
+      enabledBorder: sinBorde,
+      focusedBorder: sinBorde.copyWith(
+        borderSide: BorderSide(color: c.accent, width: 1.5),
+      ),
+    );
+  }
+
+  /// Tonal: pista con contorno y pulsador que crece. Suave: pista limpia sin
+  /// contorno. Nítido: contorno visible también encendido.
+  static SwitchThemeData _interruptores(NbColors c, NbEstilo e) {
+    return SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (Set<WidgetState> s) => s.contains(WidgetState.selected)
+            ? c.ink
+            : (e.lenguaje == NbLenguaje.suave ? c.text : c.text3),
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (Set<WidgetState> s) =>
+            s.contains(WidgetState.selected) ? c.accent : c.bg3,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (Set<WidgetState> s) => switch (e.lenguaje) {
+          NbLenguaje.suave => Colors.transparent,
+          NbLenguaje.nitido =>
+            s.contains(WidgetState.selected) ? c.accent : c.text3,
+          NbLenguaje.tonal =>
+            s.contains(WidgetState.selected) ? Colors.transparent : c.text3,
+        },
+      ),
+      trackOutlineWidth: WidgetStatePropertyAll<double>(
+        e.lenguaje == NbLenguaje.nitido ? 1.5 : 2,
       ),
     );
   }
@@ -249,4 +382,29 @@ abstract final class NbTheme {
       labelSmall: ui(11, FontWeight.w600, c.text3),
     );
   }
+}
+
+/// La cápsula de la pestaña activa, con aire alrededor para no tocar las vecinas.
+class _CapsulaDePestana extends StadiumBorder {
+  const _CapsulaDePestana();
+
+  static Rect _dentro(Rect r) =>
+      Rect.fromLTRB(r.left + 3, r.top + 7, r.right - 3, r.bottom - 7);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      super.getOuterPath(_dentro(rect), textDirection: textDirection);
+
+  @override
+  void paintInterior(
+    Canvas canvas,
+    Rect rect,
+    Paint paint, {
+    TextDirection? textDirection,
+  }) => super.paintInterior(
+    canvas,
+    _dentro(rect),
+    paint,
+    textDirection: textDirection,
+  );
 }

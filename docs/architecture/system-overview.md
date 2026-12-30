@@ -21,7 +21,7 @@ flowchart LR
 
 | Carpeta | Qué hace |
 |---|---|
-| `lib/app/` | Widget raíz, pestañas (Inicio, Biblioteca, Buscar, Estudio) |
+| `lib/app/` | Widget raíz, pestañas (Inicio, Biblioteca, Audiolibros, Buscar, Estudio) |
 | `lib/core/motor/` | La única puerta al motor: `Motor` y el puente generado |
 | `lib/core/network/` | Clientes HTTP y WebSocket hacia el PC con TLS fijado, y la consulta a GitHub |
 | `lib/core/security/` | El emparejamiento en el llavero del sistema |
@@ -30,7 +30,8 @@ flowchart LR
 | `lib/features/sync/` | Emparejamiento, selección, manifiesto, subida de cambios y descargas |
 | `lib/features/library/` | Inicio, Biblioteca y la ficha de cada libro |
 | `lib/features/reader/` | El lector y sus ajustes |
-| `lib/features/study/` | Anotaciones, notas, vocabulario y repaso |
+| `lib/features/audiobooks/` | Audiolibros: la lista del PC, las descargas, el reproductor y la vista de escucha |
+| `lib/features/study/` | Hoy, sesión de repaso, retos, tarjetas, anotaciones, notas y vocabulario |
 | `lib/features/search/` | Búsqueda por título y, con el PC, dentro de los libros |
 | `lib/features/read_on_pc/` | Leer en el PC |
 | `lib/features/local_books/` | Libros guardados en el teléfono |

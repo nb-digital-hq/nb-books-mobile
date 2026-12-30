@@ -21,8 +21,11 @@ import 'core/router/app_router.dart';
 import 'core/security/secure_store.dart';
 import 'data/db/database.dart';
 import 'data/demo/demo.dart';
+import 'features/audiobooks/altavoz_del_telefono.dart';
+import 'features/audiobooks/escucha.dart';
 import 'features/library/presentation/biblioteca_screen.dart';
 import 'features/study/estudio_screen.dart';
+import 'shared/theme/nb_estilo.dart';
 import 'shared/theme/nb_theme.dart';
 import 'shared/theme/theme_controller.dart';
 
@@ -31,7 +34,9 @@ Future<void> main() async {
   // La huella del PC se fija también fuera de `dio`: las portadas de "Todo el
   // catálogo" usan el `HttpClient` global.
   HttpOverrides.global = NbHttpOverrides();
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // Sin esperarla: si es el widget del audiolibro quien arranca la app, no hay pantalla,
+  // Android no contesta y el arranque se quedaría aquí para siempre.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge).ignore();
 
   final AppDatabase db = AppDatabase();
   final Directory docs = await getApplicationDocumentsDirectory();
@@ -45,6 +50,7 @@ Future<void> main() async {
     PairedPc? pc,
     String? ruta,
     String? biblioteca,
+    String? lenguaje,
   ) = await (
     db.ajuste(kTemaPrefKey),
     db.ajuste(kIdiomaPrefKey),
@@ -52,6 +58,7 @@ Future<void> main() async {
     SecureStore().readPairing().catchError((Object _) => null),
     db.ajuste(kRutaInicial),
     db.ajuste(kSubpestanaBiblioteca),
+    db.ajuste(kLenguajePrefKey),
   ).wait;
   final Idioma idiomaInicial = idiomaDeClave(idioma);
   fijarIdioma(idiomaInicial);
@@ -65,8 +72,10 @@ Future<void> main() async {
           int.tryParse(biblioteca ?? '') ?? 0,
         ),
         documentosProvider.overrideWithValue(docs),
+        altavozProvider.overrideWithValue(AltavozDelTelefono()),
         initialPairingProvider.overrideWithValue(pc),
         initialThemeProvider.overrideWithValue(nbThemeKeyFromStored(tema)),
+        initialLenguajeProvider.overrideWithValue(NbLenguaje.desde(lenguaje)),
         initialIdiomaProvider.overrideWithValue(idiomaInicial),
         vistaDeEstudioInicialProvider.overrideWithValue(estudio),
       ],

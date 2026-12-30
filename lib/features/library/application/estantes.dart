@@ -5,6 +5,7 @@ import '../../../core/i18n/i18n.dart';
 import '../../../data/db/database.dart';
 import '../../profile/perfil.dart';
 import 'biblioteca.dart';
+import 'librero.dart';
 
 /// Cómo se agrupa la biblioteca en estanterías.
 enum Estante { autor, serie, coleccion, materia }
@@ -143,7 +144,24 @@ extension NombreDelOrden on Orden {
 
 const String kFiltro = 'biblioteca_filtro';
 const String kOrden = 'biblioteca_orden';
-const String kRejilla = 'biblioteca_rejilla';
+const String kModo = 'biblioteca_rejilla';
+const String kLibrero = 'biblioteca_librero';
+
+/// Cómo se ven los libros. [guardado] es lo que ya escribía la 1.0.0.
+enum ModoDeVer {
+  cuadricula('1'),
+  lista('0'),
+  librero('librero');
+
+  const ModoDeVer(this.guardado);
+  final String guardado;
+
+  String get nombre => switch (this) {
+    ModoDeVer.cuadricula => tr('Cuadrícula'),
+    ModoDeVer.lista => tr('Lista'),
+    ModoDeVer.librero => tr('Librero'),
+  };
+}
 
 T _enum<T extends Enum>(List<T> valores, String? v, T porDefecto) =>
     valores.firstWhere((T x) => x.name == v, orElse: () => porDefecto);
@@ -160,12 +178,24 @@ final StreamProvider<Orden> ordenProvider = StreamProvider<Orden>(
       .vigilarAjuste(kOrden)
       .map((String? v) => _enum(Orden.values, v, Orden.recientes)),
 );
-final StreamProvider<bool> rejillaProvider = StreamProvider<bool>(
+final StreamProvider<ModoDeVer> modoDeVerProvider = StreamProvider<ModoDeVer>(
   (Ref ref) => ref
       .watch(databaseProvider)
-      .vigilarAjuste(kRejilla)
-      .map((String? v) => v != '0'),
+      .vigilarAjuste(kModo)
+      .map(
+        (String? v) => ModoDeVer.values.firstWhere(
+          (ModoDeVer m) => m.guardado == v,
+          orElse: () => ModoDeVer.cuadricula,
+        ),
+      ),
 );
+final StreamProvider<AspectoDelLibrero> aspectoDelLibreroProvider =
+    StreamProvider<AspectoDelLibrero>(
+      (Ref ref) => ref
+          .watch(databaseProvider)
+          .vigilarAjuste(kLibrero)
+          .map(AspectoDelLibrero.leer),
+    );
 final StreamProvider<List<Coleccion>> coleccionesProvider =
     StreamProvider<List<Coleccion>>(
       (Ref ref) => ref.watch(databaseProvider).vigilarColecciones(),
@@ -178,7 +208,7 @@ final Provider<Map<String, (double, String)>> avanceProvider =
       final Map<String, (double, String)> m = <String, (double, String)>{};
       for (final Posicion p
           in ref.watch(posicionesProvider).value ?? const <Posicion>[]) {
-        final double v = p.progresion ?? progresionDe(p.locator) ?? 0;
+        final double v = progresionDePosicion(p);
         final (double, String)? previo = m[p.edicion];
         m[p.edicion] = (
           previo == null || v > previo.$1 ? v : previo.$1,
@@ -208,15 +238,12 @@ List<Edicion> filtrarYOrdenar(
   Filtro f,
   Orden o,
 ) {
-  // Empezado es tener una posición, no pasar de un porcentaje: el primer
-  // capítulo de un libro largo es menos del 1 % de su texto.
   bool pasa(Edicion e) {
-    final bool empezado = avance.containsKey(e.id);
     final double v = avance[e.id]?.$1 ?? 0;
     return switch (f) {
       Filtro.todos => true,
-      Filtro.enCurso => empezado && v < kTerminado,
-      Filtro.sinEmpezar => !empezado,
+      Filtro.enCurso => v >= kEmpezado && v < kTerminado,
+      Filtro.sinEmpezar => v < kEmpezado,
       Filtro.terminados => v >= kTerminado,
       Filtro.descargados => e.ruta != null && e.origen == 'pc',
       Filtro.telefono => e.origen == 'telefono',

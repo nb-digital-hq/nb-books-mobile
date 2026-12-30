@@ -24,6 +24,7 @@ Edicion libro(
   origen: origen,
   ruta: ruta,
   anadidaEn: anadida,
+  nombres: '[]',
 );
 
 void main() {
@@ -96,14 +97,22 @@ void main() {
     expect(ids(Filtro.sinEmpezar), <String>['bajado', 'nuevo', 'propio']);
   });
 
-  test('un libro largo apenas empezado ya está en Leyendo', () {
-    final List<Edicion> r = filtrarYOrdenar(
-      <Edicion>[libro('largo'), libro('nuevo')],
-      <String, (double, String)>{'largo': (0.0035, '2026-01-01')},
-      Filtro.enCurso,
+  test('empezado y terminado se cuentan con los límites del PC', () {
+    final Map<String, (double, String)> avance = <String, (double, String)>{
+      'abierto': (0.0099, '2026-01-01'),
+      'empezado': (0.01, '2026-01-01'),
+      'casi': (0.985, '2026-01-01'),
+      'acabado': (0.99, '2026-01-01'),
+    };
+    List<String> ids(Filtro f) => filtrarYOrdenar(
+      <Edicion>[for (final String id in avance.keys) libro(id)],
+      avance,
+      f,
       Orden.titulo,
-    );
-    expect(r.map((Edicion e) => e.id), <String>['largo']);
+    ).map((Edicion e) => e.id).toList();
+    expect(ids(Filtro.sinEmpezar), <String>['abierto']);
+    expect(ids(Filtro.enCurso), <String>['casi', 'empezado']);
+    expect(ids(Filtro.terminados), <String>['acabado']);
   });
 
   test('leídos recientemente pone primero lo último que se leyó', () {

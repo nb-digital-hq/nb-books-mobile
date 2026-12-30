@@ -133,6 +133,45 @@ void main() {
     await tester.runAsync(db.close);
   });
 
+  testWidgets('descargar todo está en el menú, y solo con el PC', (
+    WidgetTester tester,
+  ) async {
+    final _Preferencias db = _Preferencias();
+    final _ConexionControlada sync = _ConexionControlada();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          syncProvider.overrideWith(() => sync),
+        ],
+        child: MaterialApp(
+          theme: NbTheme.build(kNbThemes.first.key),
+          home: const Scaffold(body: BibliotecaScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final Finder menu = find.byType(PopupMenuButton<String>);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.text('Descargar todo'), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    sync.cambiarPc(PcFalso.pc);
+    await tester.pumpAndSettle();
+    expect(find.text('Descargar todo'), findsNothing);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    // Sin nada por descargar se ve, pero no se puede elegir.
+    final Finder opcion = find.ancestor(
+      of: find.text('Descargar todo'),
+      matching: find.byType(PopupMenuItem<String>),
+    );
+    expect(tester.widget<PopupMenuItem<String>>(opcion).enabled, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(db.close);
+  });
+
   testWidgets(
     'la lista restaura el desplazamiento guardado al montarse otra vez',
     (WidgetTester tester) async {

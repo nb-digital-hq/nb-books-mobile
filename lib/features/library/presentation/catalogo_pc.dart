@@ -174,9 +174,6 @@ class _CatalogoDelPcState extends ConsumerState<CatalogoDelPc> {
               prefixIcon: const Icon(AppIcons.search),
               hintText: tr('Título o autor'),
               isDense: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
             ),
             onChanged: (String v) {
               _espera?.cancel();

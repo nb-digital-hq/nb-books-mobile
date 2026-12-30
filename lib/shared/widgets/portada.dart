@@ -16,6 +16,7 @@ class Portada extends StatelessWidget {
     this.ruta,
     this.imagen,
     this.radio = 6,
+    this.conDistintivo = false,
   });
 
   final String titulo;
@@ -27,6 +28,10 @@ class Portada extends StatelessWidget {
   /// O una imagen ya resuelta (la del PC en directo).
   final ImageProvider? imagen;
   final double radio;
+
+  /// Si encima va el distintivo de estado (esquina superior derecha): la
+  /// sustituta baja el título para que el icono no tape la primera línea.
+  final bool conDistintivo;
 
   @override
   Widget build(BuildContext context) {
@@ -51,20 +56,22 @@ class Portada extends StatelessWidget {
                 image: img,
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
-                errorBuilder: (_, _, _) => _Sustituta(titulo, autor, c),
+                errorBuilder: (_, _, _) =>
+                    _Sustituta(titulo, autor, c, conDistintivo),
               )
-            : _Sustituta(titulo, autor, c),
+            : _Sustituta(titulo, autor, c, conDistintivo),
       ),
     );
   }
 }
 
 class _Sustituta extends StatelessWidget {
-  const _Sustituta(this.titulo, this.autor, this.c);
+  const _Sustituta(this.titulo, this.autor, this.c, this.conDistintivo);
 
   final String titulo;
   final String? autor;
   final NbColors c;
+  final bool conDistintivo;
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +97,11 @@ class _Sustituta extends StatelessWidget {
               base >= 90 && autor != null && autor!.isNotEmpty;
           return ClipRect(
             child: Padding(
-              padding: EdgeInsets.all(base * 0.09),
+              // El distintivo mide 22 px y se posa a 6 del borde: el título
+              // empieza debajo de él.
+              padding: EdgeInsets.all(
+                base * 0.09,
+              ).copyWith(top: conDistintivo ? 30 : null),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[

@@ -12,6 +12,7 @@ import '../../core/network/salidas.dart';
 import '../../core/security/secure_store.dart';
 import '../../data/db/database.dart';
 import '../../shared/theme/nb_colors.dart';
+import '../../shared/theme/nb_estilo.dart';
 import '../../shared/theme/nb_theme.dart';
 import '../../shared/widgets/app_icons.dart';
 import '../../shared/widgets/portada.dart';
@@ -22,8 +23,12 @@ import 'package:go_router/go_router.dart';
 import '../../core/di/providers.dart';
 import '../../core/motor/motor.dart';
 import '../library/application/biblioteca.dart';
+import '../library/presentation/libro_widgets.dart' show porcentajeLegible;
 import '../offline/descargas.dart';
 import '../sync/application/sync_controller.dart';
+
+/// Si cada toque del mando vibra. Sin guardar, vibra.
+const String kVibracionDelMando = 'mando_vibracion';
 
 /// Leer en el PC: el teléfono maneja el lector de NB Books como un mando. Las
 /// órdenes van en un solo sentido; el PC solo contesta dónde está (ADR-010).
@@ -58,31 +63,73 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
   double _acumulado = 0;
   Timer? _envio;
 
-  /// Las teclas de volumen pasan página mientras esta pantalla está abierta.
+  bool _vibra = true;
+
+  /// Las teclas de volumen pasan página mientras el mando es lo que se ve. Con
+  /// cualquier otra pantalla encima vuelven a ser las del volumen.
   static const MethodChannel _teclas = MethodChannel('com.nbbooks/teclas');
+  bool _conTeclas = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(_conectar());
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      _teclas.setMethodCallHandler((MethodCall c) async {
-        if (c.method == 'volumen') {
-          _comando(
-            (c.arguments as int) > 0 ? 'pagina-siguiente' : 'pagina-anterior',
-          );
-        }
-      });
-      unawaited(_teclas.invokeMethod<void>('capturarVolumen', true));
+    unawaited(_leerVibracion());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Depende de la ruta: se vuelve a llamar al taparla y al destaparla.
+    _tomarTeclas(ModalRoute.of(context)?.isCurrent ?? true);
+  }
+
+  void _tomarTeclas(bool tomar) {
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        tomar == _conTeclas) {
+      return;
     }
+    _conTeclas = tomar;
+    _teclas.setMethodCallHandler(
+      !tomar
+          ? null
+          : (MethodCall c) async {
+              if (c.method == 'volumen') {
+                _comando(
+                  (c.arguments as int) > 0
+                      ? 'pagina-siguiente'
+                      : 'pagina-anterior',
+                );
+              }
+            },
+    );
+    unawaited(_teclas.invokeMethod<void>('capturarVolumen', tomar));
+  }
+
+  Future<void> _leerVibracion() async {
+    final String? v = await ref
+        .read(databaseProvider)
+        .ajuste(kVibracionDelMando);
+    if (mounted && v == '0') {
+      setState(() => _vibra = false);
+    }
+  }
+
+  void _cambiarVibracion() {
+    setState(() => _vibra = !_vibra);
+    if (_vibra) {
+      HapticFeedback.selectionClick();
+    }
+    unawaited(
+      ref
+          .read(databaseProvider)
+          .fijarAjuste(kVibracionDelMando, _vibra ? '1' : '0'),
+    );
   }
 
   @override
   void dispose() {
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      unawaited(_teclas.invokeMethod<void>('capturarVolumen', false));
-      _teclas.setMethodCallHandler(null);
-    }
+    _tomarTeclas(false);
     _envio?.cancel();
     unawaited(_sub?.cancel());
     unawaited(_canal?.sink.close());
@@ -90,6 +137,10 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
   }
 
   Future<void> _conectar() async {
+    // Al reintentar, el aviso de antes se quita: se está intentando otra vez.
+    if (_fallo != null) {
+      setState(() => _fallo = null);
+    }
     if (ref.read(syncProvider).pc == null) {
       setState(() => _fallo = tr('Empareja el teléfono con el PC primero.'));
       return;
@@ -160,7 +211,9 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
     if (!_conectado) {
       return;
     }
-    HapticFeedback.selectionClick();
+    if (_vibra) {
+      HapticFeedback.selectionClick();
+    }
     _canal?.sink.add(jsonEncode(orden));
   }
 
@@ -411,9 +464,16 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
         return;
       }
     }
-    if (mounted) {
-      unawaited(context.push('/leer/${e.id}', extra: l));
+    if (!mounted) {
+      return;
     }
+    // La voz del PC no se queda leyendo sola en la otra habitación.
+    if (_estado['voz'] == 'hablando') {
+      _comando('voz');
+    }
+    // El lector ocupa el sitio del mando: apilarlo hacía que «atrás» fuera
+    // pasando por cada ida y vuelta, y dejaba el mando abierto debajo.
+    context.pushReplacement('/leer/${e.id}', extra: l);
   }
 
   @override
@@ -431,6 +491,7 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
             texto!['highlight'] as String,
             despues: texto['after'] as String?,
             alEmpezar: texto['before'] == null,
+            titulo: titulo,
           )
         : null;
     final String voz = _estado['voz'] as String? ?? 'parada';
@@ -484,7 +545,233 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
         setState(() => _velocidad = _velocidad > 0 ? 0 : 2);
         _ordenar(<String, dynamic>{'tipo': 'avance', 'velocidad': _velocidad});
       }, activo: _velocidad > 0),
+      // Pausar deja la voz y el narrador en la pantalla del PC; esto los quita.
+      _Accion(
+        AppIcons.stopVoice,
+        tr('Cerrar narrador'),
+        () => _comando('cerrar-voz'),
+        disponible: voz != 'parada',
+      ),
       _Accion(AppIcons.phone, tr('Seguir aquí'), _seguirAqui),
+    ];
+
+    final List<Widget> informacion = <Widget>[
+      if (_fallo != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+          child: Column(
+            children: <Widget>[
+              Text(
+                _fallo!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.text2),
+              ),
+              TextButton(onPressed: _conectar, child: Text(tr('Reintentar'))),
+            ],
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          children: <Widget>[
+            Text(
+              hayLibro
+                  ? titulo
+                  : _conEstado
+                  ? tr('El lector del PC no tiene ningún libro abierto.')
+                  : _fallo != null
+                  ? tr('Sin conexión con el PC')
+                  : tr('Conectando con el PC…'),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: NbFonts.display,
+                fontWeight: FontWeight.w800,
+                fontSize: 19,
+                color: c.text,
+              ),
+            ),
+            if (capitulo != null)
+              Text(
+                capitulo,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.text2),
+              ),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Slider(
+                    value: progreso.clamp(0.0, 1.0),
+                    onChanged: !hayLibro
+                        ? null
+                        : (double v) => setState(
+                            () => _estado = <String, dynamic>{
+                              ..._estado,
+                              'progresion': v,
+                            },
+                          ),
+                    onChangeEnd: (double v) => _ordenar(<String, dynamic>{
+                      'tipo': 'irA',
+                      'progresion': v,
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    porcentajeLegible(progreso),
+                    textAlign: TextAlign.end,
+                    style: TextStyle(color: c.text2),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ];
+    final Widget zonaTactil = GestureDetector(
+      onVerticalDragUpdate: (DragUpdateDetails d) => _arrastre(d.delta.dy),
+      onHorizontalDragEnd: (DragEndDetails d) {
+        final double v = d.primaryVelocity ?? 0;
+        if (v.abs() > 250) {
+          _comando(v < 0 ? 'pagina-siguiente' : 'pagina-anterior');
+        }
+      },
+      onTapUp: (TapUpDetails d) {
+        final double w = MediaQuery.sizeOf(context).width;
+        _comando(
+          d.localPosition.dx < w / 2 ? 'pagina-anterior' : 'pagina-siguiente',
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(18, 4, 18, 12),
+        padding: const EdgeInsets.all(20),
+        decoration: context.estilo.tarjeta(c),
+        // Con poca altura se recorta por abajo en lugar de desbordar.
+        alignment: Alignment.center,
+        child: SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          child: Column(
+            children: <Widget>[
+              if (frase != null && frase.trim().isNotEmpty) ...<Widget>[
+                Text(
+                  tr('VA POR AQUÍ'),
+                  style: TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 1.4,
+                    fontWeight: FontWeight.w800,
+                    color: c.accent,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '«$frase»',
+                  textAlign: TextAlign.center,
+                  maxLines: 5,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'serif',
+                    fontSize: 16,
+                    height: 1.45,
+                    color: c.text,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              Text(
+                defaultTargetPlatform == TargetPlatform.android
+                    ? tr(
+                        'Toca a los lados para pasar página. Desliza hacia arriba o abajo para desplazarte. Las teclas de volumen también pasan página.',
+                      )
+                    : tr(
+                        'Toca a los lados para pasar página. Desliza hacia arriba o abajo para desplazarte.',
+                      ),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.text3, fontSize: 12.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final List<Widget> mandos = <Widget>[
+      if (_velocidad > 0)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(
+            children: <Widget>[
+              Icon(AppIcons.autoAdvance, size: 18, color: c.text2),
+              Expanded(
+                child: Slider(
+                  value: _velocidad.clamp(0.5, 10),
+                  min: 0.5,
+                  max: 10,
+                  label: tr('Velocidad'),
+                  onChanged: (double v) => setState(() => _velocidad = v),
+                  onChangeEnd: (double v) => _ordenar(<String, dynamic>{
+                    'tipo': 'avance',
+                    'velocidad': v,
+                  }),
+                ),
+              ),
+            ],
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: <Widget>[
+            _Boton(
+              AppIcons.prevChapter,
+              tr('Capítulo anterior'),
+              () => _comando('capitulo-anterior'),
+            ),
+            _Boton(
+              AppIcons.prevPage,
+              tr('Página anterior'),
+              () => _comando('pagina-anterior'),
+            ),
+            _Boton(
+              AppIcons.nextPage,
+              tr('Página siguiente'),
+              () => _comando('pagina-siguiente'),
+            ),
+            _Boton(
+              AppIcons.nextChapter,
+              tr('Capítulo siguiente'),
+              () => _comando('capitulo-siguiente'),
+            ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+        child: GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          // Alto propio y no proporcional al ancho: en horizontal cada
+          // casilla crecía hasta que las tres filas no cabían.
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisExtent:
+                56 + MediaQuery.textScalerOf(context).scale(11) * 1.6,
+          ),
+          children: <Widget>[
+            for (final _Accion a in acciones)
+              _Pequeno(
+                a,
+                habilitado:
+                    _conectado &&
+                    a.disponible &&
+                    (hayLibro || a.icono == AppIcons.library),
+              ),
+          ],
+        ),
+      ),
     ];
 
     return Scaffold(
@@ -494,224 +781,62 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
           children: <Widget>[
             SubHeader(
               title: tr('Leer en el PC'),
-              trailing: IconButton(
-                tooltip: tr('Abrir un libro en el PC'),
-                icon: const Icon(AppIcons.library),
-                onPressed: _conectado ? _elegirLibro : null,
-              ),
-            ),
-            if (_fallo != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
-                child: Column(
-                  children: <Widget>[
-                    Text(
-                      _fallo!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: c.text2),
-                    ),
-                    TextButton(
-                      onPressed: _conectar,
-                      child: Text(tr('Reintentar')),
-                    ),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(
-                    hayLibro
-                        ? titulo
-                        : _conEstado
-                        ? tr('El lector del PC no tiene ningún libro abierto.')
-                        : tr('Conectando con el PC…'),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: NbFonts.display,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 19,
-                      color: c.text,
+                  IconButton(
+                    tooltip: _vibra
+                        ? tr('Quitar la vibración')
+                        : tr('Activar la vibración'),
+                    isSelected: _vibra,
+                    icon: Icon(
+                      AppIcons.vibration,
+                      color: _vibra ? c.accent : c.text3,
                     ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: _vibra ? c.soft : null,
+                    ),
+                    onPressed: _cambiarVibracion,
                   ),
-                  if (capitulo != null)
-                    Text(
-                      capitulo,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: c.text2),
-                    ),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Slider(
-                          value: progreso.clamp(0.0, 1.0),
-                          onChanged: !hayLibro
-                              ? null
-                              : (double v) => setState(
-                                  () => _estado = <String, dynamic>{
-                                    ..._estado,
-                                    'progresion': v,
-                                  },
-                                ),
-                          onChangeEnd: (double v) => _ordenar(<String, dynamic>{
-                            'tipo': 'irA',
-                            'progresion': v,
-                          }),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 44,
-                        child: Text(
-                          '${(progreso * 100).round()} %',
-                          textAlign: TextAlign.end,
-                          style: TextStyle(color: c.text2),
-                        ),
-                      ),
-                    ],
+                  IconButton(
+                    tooltip: tr('Abrir un libro en el PC'),
+                    icon: const Icon(AppIcons.library),
+                    onPressed: _conectado ? _elegirLibro : null,
                   ),
                 ],
               ),
             ),
             Expanded(
-              child: GestureDetector(
-                onVerticalDragUpdate: (DragUpdateDetails d) =>
-                    _arrastre(d.delta.dy),
-                onHorizontalDragEnd: (DragEndDetails d) {
-                  final double v = d.primaryVelocity ?? 0;
-                  if (v.abs() > 250) {
-                    _comando(v < 0 ? 'pagina-siguiente' : 'pagina-anterior');
-                  }
-                },
-                onTapUp: (TapUpDetails d) {
-                  final double w = MediaQuery.sizeOf(context).width;
-                  _comando(
-                    d.localPosition.dx < w / 2
-                        ? 'pagina-anterior'
-                        : 'pagina-siguiente',
-                  );
-                },
-                child: Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.fromLTRB(18, 4, 18, 12),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: c.bg2,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: c.line),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      if (frase != null && frase.trim().isNotEmpty) ...<Widget>[
-                        Text(
-                          tr('VA POR AQUÍ'),
-                          style: TextStyle(
-                            fontSize: 11,
-                            letterSpacing: 1.4,
-                            fontWeight: FontWeight.w800,
-                            color: c.accent,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          '«$frase»',
-                          textAlign: TextAlign.center,
-                          maxLines: 5,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'serif',
-                            fontSize: 16,
-                            height: 1.45,
-                            color: c.text,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      Text(
-                        defaultTargetPlatform == TargetPlatform.android
-                            ? tr(
-                                'Toca a los lados para pasar página. Desliza hacia arriba o abajo para desplazarte. Las teclas de volumen también pasan página.',
-                              )
-                            : tr(
-                                'Toca a los lados para pasar página. Desliza hacia arriba o abajo para desplazarte.',
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints m) =>
+                    m.maxWidth > m.maxHeight
+                    // En horizontal, la zona táctil a un lado y lo demás al otro.
+                    ? Row(
+                        children: <Widget>[
+                          Expanded(child: zonaTactil),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                children: <Widget>[...informacion, ...mandos],
                               ),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: c.text3, fontSize: 12.5),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        children: <Widget>[
+                          ...informacion,
+                          Expanded(child: zonaTactil),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: m.maxHeight * 0.55,
+                            ),
+                            child: SingleChildScrollView(
+                              child: Column(children: mandos),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (_velocidad > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: Row(
-                  children: <Widget>[
-                    Icon(AppIcons.autoAdvance, size: 18, color: c.text2),
-                    Expanded(
-                      child: Slider(
-                        value: _velocidad.clamp(0.5, 10),
-                        min: 0.5,
-                        max: 10,
-                        label: tr('Velocidad'),
-                        onChanged: (double v) => setState(() => _velocidad = v),
-                        onChangeEnd: (double v) => _ordenar(<String, dynamic>{
-                          'tipo': 'avance',
-                          'velocidad': v,
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: <Widget>[
-                  _Boton(
-                    AppIcons.prevChapter,
-                    tr('Capítulo anterior'),
-                    () => _comando('capitulo-anterior'),
-                  ),
-                  _Boton(
-                    AppIcons.prevPage,
-                    tr('Página anterior'),
-                    () => _comando('pagina-anterior'),
-                  ),
-                  _Boton(
-                    AppIcons.nextPage,
-                    tr('Página siguiente'),
-                    () => _comando('pagina-siguiente'),
-                  ),
-                  _Boton(
-                    AppIcons.nextChapter,
-                    tr('Capítulo siguiente'),
-                    () => _comando('capitulo-siguiente'),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
-              child: GridView.count(
-                crossAxisCount: 4,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: 1.25,
-                children: <Widget>[
-                  for (final _Accion a in acciones)
-                    _Pequeno(
-                      a,
-                      habilitado:
-                          _conectado &&
-                          (hayLibro || a.icono == AppIcons.library),
-                    ),
-                ],
               ),
             ),
           ],
@@ -722,11 +847,18 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
 }
 
 class _Accion {
-  const _Accion(this.icono, this.texto, this.alPulsar, {this.activo = false});
+  const _Accion(
+    this.icono,
+    this.texto,
+    this.alPulsar, {
+    this.activo = false,
+    this.disponible = true,
+  });
   final IconData icono;
   final String texto;
   final VoidCallback alPulsar;
   final bool activo;
+  final bool disponible;
 }
 
 /// Una acción del mando con su nombre debajo: se ve qué hace sin adivinarlo.
@@ -744,7 +876,7 @@ class _Pequeno extends StatelessWidget {
         ? c.accent
         : c.text;
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(context.estilo.radioFila),
       onTap: habilitado ? a.alPulsar : null,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -819,9 +951,20 @@ String _nombreDelModo(String? m) => switch (m) {
 /// documento ([alEmpezar], sin texto antes), el texto empieza por el título del
 /// documento y después por el encabezado, que suelen ser el mismo ("IV IV …"):
 /// se deja uno.
-String fraseLegible(String cita, {String? despues, bool alEmpezar = false}) {
+String fraseLegible(
+  String cita, {
+  String? despues,
+  bool alEmpezar = false,
+  String titulo = '',
+}) {
   String f = cita.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (alEmpezar) {
+    // El archivo de cada capítulo empieza por el título del libro, que en la
+    // página no se ve.
+    final String t = titulo.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (t.isNotEmpty && f.startsWith('$t ')) {
+      f = f.substring(t.length + 1);
+    }
     final RegExpMatch? m = RegExp(r'^(.{1,40}?) \1(?=\s|$)').firstMatch(f);
     if (m != null) {
       f = f.substring(m.group(1)!.length + 1);

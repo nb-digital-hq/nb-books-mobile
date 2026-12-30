@@ -50,6 +50,13 @@ class Ediciones extends Table {
   TextColumn get rutaPortada => text().nullable()();
   TextColumn get anadidaEn => text()();
 
+  /// Lo corregido en «Quién es quién»: lista de `{clave, une_a}` en JSON.
+  TextColumn get nombres => text().withDefault(const Constant('[]'))();
+
+  /// Lo largo que es, en fragmentos del índice del PC: sirve para comparar unos libros
+  /// con otros. Nulo si el PC aún no lo sabe o el libro es del teléfono.
+  IntColumn get largo => integer().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => <Column<Object>>{id};
 
@@ -162,8 +169,9 @@ class Vocabulario extends Table {
   ];
 }
 
-/// Tarjetas de estudio: las genera el PC. Su programación se calcula aquí con
-/// el mismo motor, reproduciendo los repasos sobre la base.
+/// Tarjetas de estudio: las que genera el PC y las que escribe la persona, en
+/// cualquiera de los dos lados. Su programación se calcula aquí con el mismo
+/// motor, reproduciendo los repasos sobre la base.
 @DataClassName('Tarjeta')
 class Tarjetas extends Table {
   TextColumn get id => text()();
@@ -181,8 +189,68 @@ class Tarjetas extends Table {
   TextColumn get venceEn => text()();
   TextColumn get repasadaEn => text().nullable()();
 
+  /// `propia`, `vocabulario` o `generada`. Solo las propias se tocan aquí.
+  TextColumn get clase => text().withDefault(const Constant('generada'))();
+
+  /// El pasaje del que sale, si sale de uno.
+  TextColumn get locator => text().nullable()();
+  TextColumn get creadaEn => text().nullable()();
+  TextColumn get editadaEn => text().nullable()();
+
+  /// Quitada aquí y todavía sin decírselo al PC.
+  BoolColumn get borrada => boolean().withDefault(const Constant(false))();
+  BoolColumn get pendiente => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column<Object>> get primaryKey => <Column<Object>>{id};
+
+  @override
+  List<String> get customConstraints => <String>[
+    'CHECK (locator IS NULL OR ${_locator('locator')})',
+  ];
+}
+
+/// Los audiolibros que NB Books preparó de los libros elegidos. La lista es la del
+/// PC; [ruta] y [detalle] solo están en los que se descargaron.
+@DataClassName('Audiolibro')
+class Audiolibros extends Table {
+  /// La preparación. Preparar el libro otra vez da otra distinta.
+  TextColumn get id => text()();
+  TextColumn get edicion => text()();
+  TextColumn get titulo => text()();
+
+  /// Si es el libro entero y no un capítulo.
+  BoolColumn get entero => boolean()();
+  TextColumn get voz => text().withDefault(const Constant(''))();
+  BoolColumn get parcial => boolean().withDefault(const Constant(false))();
+  IntColumn get duracionMs => integer()();
+  IntColumn get bytes => integer()();
+  IntColumn get posicionMs => integer().withDefault(const Constant(0))();
+  BoolColumn get terminado => boolean().withDefault(const Constant(false))();
+  TextColumn get escuchadoEn => text().nullable()();
+
+  /// Capítulos, marcas y frases, en JSON, como los manda el PC.
+  TextColumn get detalle => text().nullable()();
+  TextColumn get ruta => text().nullable()();
+
+  /// Se escuchó aquí y el PC no lo sabe todavía.
+  BoolColumn get pendiente => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => <Column<Object>>{id};
+}
+
+/// Correcciones de «Quién es quién» hechas aquí que el PC no ha recibido, en el
+/// orden en que se hicieron. Lo ya corregido está en la edición.
+@DataClassName('CambioDeNombre')
+class CambiosDeNombres extends Table {
+  IntColumn get orden => integer().autoIncrement()();
+  TextColumn get id => text()();
+  TextColumn get edicion => text()();
+  TextColumn get nombre => text()();
+
+  /// `{kind: merge, into}`, `{kind: hide}` o `{kind: reset}`, en JSON.
+  TextColumn get cambio => text()();
 }
 
 /// Cada repaso, de cualquiera de los dos lados. Se suman y nunca se editan.

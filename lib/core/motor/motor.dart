@@ -165,9 +165,16 @@ abstract final class Motor {
     BigInt id,
     String cita, {
     double? pista,
+    String? antes,
   }) => _llamar(
-    () async =>
-        _objeto(await nativo.locatorDeCita(id: id, cita: cita, pista: pista)),
+    () async => _objeto(
+      await nativo.locatorDeCita(
+        id: id,
+        cita: cita,
+        pista: pista,
+        antes: antes,
+      ),
+    ),
   );
 
   static Future<String> textoDesde(
@@ -176,6 +183,16 @@ abstract final class Motor {
     int largo,
   ) => _llamar(
     () => nativo.textoDesde(id: id, locator: jsonEncode(locator), largo: largo),
+  );
+
+  /// El texto de una página que se pinta como imagen, con el sitio de cada renglón.
+  static Future<Map<String, dynamic>> capaDeTexto(
+    BigInt id,
+    Map<String, dynamic> posicion,
+  ) => _llamar(
+    () async => _objeto(
+      await nativo.capaDeTexto(id: id, posicion: jsonEncode(posicion)),
+    ),
   );
 
   static Future<Map<String, dynamic>> tamanoDePagina(
@@ -233,4 +250,79 @@ abstract final class Motor {
     });
     return _objeto(await nativo.reproducirRepasos(entrada: entrada));
   });
+
+  // --- Quién es quién ------------------------------------------------------
+
+  /// Quién sale en el libro hasta [hasta] (de 0 a 1), o en todo él sin decirlo.
+  static Future<Map<String, dynamic>> quienEsQuien(
+    BigInt id, {
+    required double? hasta,
+    required String corregido,
+  }) => _llamar(
+    () async => _objeto(
+      await nativo.quienEsQuien(id: id, hasta: hasta, corregido: corregido),
+    ),
+  );
+
+  /// Los pasajes donde sale un nombre, o donde coincide con otro.
+  static Future<List<(Map<String, dynamic>, String)>> pasajesDe(
+    BigInt id,
+    String nombre, {
+    String? otro,
+    required double? hasta,
+    required String corregido,
+  }) => _llamar(() async {
+    final List<dynamic> l =
+        jsonDecode(
+              await nativo.pasajesDe(
+                id: id,
+                nombre: nombre,
+                otro: otro,
+                hasta: hasta,
+                corregido: corregido,
+              ),
+            )
+            as List<dynamic>;
+    return <(Map<String, dynamic>, String)>[
+      for (final Map<String, dynamic> p in l.cast<Map<String, dynamic>>())
+        (p['locator'] as Map<String, dynamic>, p['text'] as String),
+    ];
+  });
+
+  /// La lista de correcciones de una edición tras aplicar otra.
+  static Future<String> corregirNombre(
+    String corregido,
+    String nombre,
+    Map<String, Object?> cambio,
+  ) => _llamar(
+    () => nativo.corregirNombre(
+      corregido: corregido,
+      nombre: nombre,
+      cambio: jsonEncode(cambio),
+    ),
+  );
+
+  /// Lo más lejos que se ha leído tras pasar de [desde] a [hasta].
+  static double avanzar(double alcance, double desde, double hasta) =>
+      nativo.avanzar(alcance: alcance, desde: desde, hasta: hasta);
+
+  // --- Retos ---------------------------------------------------------------
+
+  /// Una tanda de retos. La misma semilla con lo mismo da la misma.
+  static Future<List<Map<String, dynamic>>> retos(
+    Map<String, Object?> entrada, {
+    required int semilla,
+    required int limite,
+  }) => _llamar(
+    () async =>
+        (jsonDecode(
+                  await nativo.componerRetos(
+                    entrada: jsonEncode(entrada),
+                    semilla: semilla,
+                    limite: limite,
+                  ),
+                )
+                as List<dynamic>)
+            .cast<Map<String, dynamic>>(),
+  );
 }

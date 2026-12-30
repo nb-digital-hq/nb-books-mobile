@@ -6,6 +6,7 @@ import '../../core/di/providers.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/i18n/idioma_controller.dart';
 import '../../shared/theme/nb_colors.dart';
+import '../../shared/theme/nb_estilo.dart';
 import '../../shared/theme/nb_theme.dart';
 import '../../shared/theme/theme_controller.dart';
 import '../../shared/widgets/app_icons.dart';
@@ -14,7 +15,10 @@ import '../../shared/widgets/sub_header.dart';
 import '../../core/plataforma.dart';
 import '../library/application/biblioteca.dart';
 import '../library/application/fotos_de_autores.dart';
+import '../narrador/ajustes_de_voz.dart';
 import '../reader/presentation/ajustes_de_lectura_sheet.dart';
+import '../suite/musica_de_lectura.dart';
+import '../suite/suite_hub.dart';
 import '../sync/application/sync_controller.dart';
 import 'ajustes_comunes.dart';
 
@@ -45,11 +49,26 @@ class ConfiguracionScreen extends ConsumerWidget {
               alPulsar: () => context.push('/temas'),
             ),
             FilaAjuste(
+              icono: AppIcons.layout,
+              titulo: tr('Lenguaje de diseño'),
+              subtitulo: nombreLenguaje(ref.watch(lenguajeProvider)),
+              alPulsar: () => _elegirLenguaje(context, ref),
+            ),
+            FilaAjuste(
               icono: AppIcons.globe,
               titulo: tr('Idioma'),
               subtitulo: nombreDelIdioma(ref.watch(idiomaControllerProvider)),
               alPulsar: () => _elegirIdioma(context, ref),
             ),
+            if (esAndroid)
+              FilaAjuste(
+                icono: AppIcons.image,
+                titulo: tr('Ícono de la app'),
+                subtitulo: tr(
+                  'El color con que la ves en tu pantalla de inicio',
+                ),
+                alPulsar: () => context.push('/icono'),
+              ),
             EtiquetaDeSeccion(tr('Lectura')),
             FilaAjuste(
               icono: AppIcons.typography,
@@ -58,6 +77,12 @@ class ConfiguracionScreen extends ConsumerWidget {
                 'Letra, márgenes, fondo y cómo se pasan las páginas',
               ),
               alPulsar: () => mostrarAjustesDeLectura(context),
+            ),
+            FilaAjuste(
+              icono: AppIcons.narrator,
+              titulo: tr('Voz y narrador'),
+              subtitulo: tr('Óyelas y elige quién te lee en voz alta'),
+              alPulsar: () => ajustarVoz(context),
             ),
             EtiquetaDeSeccion(tr('Biblioteca')),
             FilaAjuste(
@@ -71,10 +96,25 @@ class ConfiguracionScreen extends ConsumerWidget {
               ),
             ),
             const EtiquetaDeSeccion('NB Hub'),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Text(tr('Sin vínculo con NB Hub')),
-            ),
+            // Sin NB Hub Mobile la fila informa y no se puede pulsar.
+            if (ref.watch(nbHubInstaladoProvider).value ?? false)
+              FilaAjuste(
+                icono: AppIcons.hub,
+                titulo: tr('NB Hub Mobile'),
+                subtitulo: tr(
+                  'Vincula el teléfono una sola vez con el código QR de NB Hub y vale para toda la suite.',
+                ),
+                alPulsar: () => ref.read(nbHubMobileProvider).abrir(),
+              )
+            else
+              FilaAjuste(
+                icono: AppIcons.hub,
+                titulo: tr('NB Hub Mobile'),
+                subtitulo: tr(
+                  'No está en este teléfono. NB Books funciona igual: se empareja directamente con NB Books en el PC.',
+                ),
+              ),
+            const _MusicaDeLectura(),
             FilaAjuste(
               icono: AppIcons.laptop,
               titulo: tr('NB Books en el PC'),
@@ -95,6 +135,12 @@ class ConfiguracionScreen extends ConsumerWidget {
               ),
             EtiquetaDeSeccion(tr('Privacidad')),
             FilaAjuste(
+              icono: AppIcons.lock,
+              titulo: tr('Qué sale de este teléfono'),
+              subtitulo: tr('A dónde va, cuándo y qué no sale nunca'),
+              alPulsar: () => context.push('/privacidad'),
+            ),
+            FilaAjuste(
               icono: AppIcons.author,
               titulo: tr('Fotos de autores'),
               subtitulo: tr(
@@ -112,6 +158,12 @@ class ConfiguracionScreen extends ConsumerWidget {
               titulo: tr('Descargas y espacio'),
               subtitulo: tr('Lo que ocupa cada libro y la caché de lectura'),
               alPulsar: () => context.push('/almacenamiento'),
+            ),
+            FilaAjuste(
+              icono: AppIcons.save,
+              titulo: tr('Copias de seguridad'),
+              subtitulo: tr('Guarda tus notas y tu avance, o recupéralos'),
+              alPulsar: () => context.push('/copias'),
             ),
             EtiquetaDeSeccion(tr('Acerca de')),
             FilaAjuste(
@@ -162,5 +214,161 @@ Future<void> _elegirIdioma(BuildContext context, WidgetRef ref) async {
   );
   if (elegido != null && elegido != actual) {
     ref.read(idiomaControllerProvider.notifier).elegir(elegido);
+  }
+}
+
+/// Música de lectura con NB Sound Mobile: opcional, apagada de fábrica y deshabilitada
+/// con explicación si NB Sound Mobile no está o no deja a las apps de la suite.
+class _MusicaDeLectura extends ConsumerWidget {
+  const _MusicaDeLectura();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool instalado = ref.watch(nbSoundInstaladoProvider).value ?? false;
+    final bool activa = ref.watch(musicaDeLecturaProvider).value ?? false;
+    Future<void> fijar(bool v) async {
+      await ref
+          .read(databaseProvider)
+          .fijarAjuste(kMusicaDeLectura, v ? '1' : '0');
+      ref.invalidate(listasNbSoundProvider);
+    }
+
+    if (!instalado) {
+      return FilaAjuste(
+        icono: AppIcons.sound,
+        titulo: tr('Música de lectura'),
+        subtitulo: tr(
+          'NB Sound Mobile no está en este teléfono. Instálalo para elegir una lista mientras lees.',
+        ),
+      );
+    }
+    final List<Widget> filas = <Widget>[
+      FilaAjuste(
+        icono: AppIcons.sound,
+        titulo: tr('Música de lectura'),
+        subtitulo: tr(
+          'Elige una lista de NB Sound Mobile para leer con música. Nada sale del teléfono.',
+        ),
+        alPulsar: () => fijar(!activa),
+        final_: Switch(value: activa, onChanged: fijar),
+      ),
+    ];
+    if (activa) {
+      final ListasNbSound? r = ref.watch(listasNbSoundProvider).value;
+      if (r == null) {
+        filas.add(
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        );
+      } else if (r.motivo != null) {
+        filas.add(
+          _Nota(switch (r.motivo!) {
+            MotivoSinMusica.appsApagadas => tr(
+              'NB Sound Mobile no comparte sus listas: activa «Apps de la suite» en sus ajustes.',
+            ),
+            MotivoSinMusica.sinPermiso => tr(
+              'NB Sound Mobile no reconoce esta instalación de NB Books: ambas deben venir de la misma fuente oficial.',
+            ),
+            MotivoSinMusica.sinApp => tr(
+              'NB Sound Mobile no está en este teléfono. Instálalo para elegir una lista mientras lees.',
+            ),
+            MotivoSinMusica.fallo => tr(
+              'No se pudieron leer las listas de NB Sound Mobile.',
+            ),
+          }),
+        );
+      } else if (r.listas.isEmpty) {
+        filas.add(_Nota(tr('NB Sound Mobile todavía no tiene listas.')));
+      } else {
+        for (final ListaNbSound l in r.listas) {
+          filas.add(
+            FilaAjuste(
+              icono: AppIcons.playlist,
+              titulo: l.nombre,
+              subtitulo: tr(
+                '{n} canciones · tocar para reproducir',
+                <String, Object?>{'n': l.canciones},
+              ),
+              alPulsar: () async {
+                final bool ok = await ref
+                    .read(nbSoundMobileProvider)
+                    .reproducir(l.id);
+                if (!ok && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        tr(
+                          'No se pudieron leer las listas de NB Sound Mobile.',
+                        ),
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
+          );
+        }
+      }
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: filas);
+  }
+}
+
+/// Estado de la música de lectura bajo su interruptor: alineado con el texto de
+/// las filas y con el tono de un subtítulo.
+class _Nota extends StatelessWidget {
+  const _Nota(this.texto);
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(56, 0, 18, 10),
+    child: Text(
+      texto,
+      style: TextStyle(
+        fontFamily: NbFonts.ui,
+        fontSize: 12.5,
+        color: context.nb.text3,
+      ),
+    ),
+  );
+}
+
+/// Nombre neutro de cada lenguaje (igual que en el escritorio).
+String nombreLenguaje(NbLenguaje l) => switch (l) {
+  NbLenguaje.tonal => tr('Tonal'),
+  NbLenguaje.suave => tr('Suave'),
+  NbLenguaje.nitido => tr('Nítido'),
+};
+
+String _descripcionLenguaje(NbLenguaje l) => switch (l) {
+  NbLenguaje.tonal => tr('Píldoras, lienzo flotante y superficies tonales.'),
+  NbLenguaje.suave => tr('Cápsulas suaves y tarjetas agrupadas.'),
+  NbLenguaje.nitido => tr('Fondo continuo, trazos rectos y barra de acento.'),
+};
+
+/// Cambia la forma de la app sin tocar los colores del tema; se aplica y se
+/// guarda al instante, sin botón «Guardar».
+Future<void> _elegirLenguaje(BuildContext context, WidgetRef ref) async {
+  final NbLenguaje actual = ref.read(lenguajeProvider);
+  final NbLenguaje? elegido = await mostrarHojaMenu<NbLenguaje>(
+    context,
+    builder: (BuildContext ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final NbLenguaje l in NbLenguaje.values)
+          ListTile(
+            title: Text(nombreLenguaje(l)),
+            subtitle: Text(_descripcionLenguaje(l)),
+            trailing: l == actual ? const Icon(AppIcons.check) : null,
+            onTap: () => Navigator.of(ctx).pop(l),
+          ),
+      ],
+    ),
+  );
+  if (elegido != null && elegido != actual) {
+    ref.read(lenguajeProvider.notifier).elegir(elegido);
   }
 }

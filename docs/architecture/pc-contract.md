@@ -38,6 +38,9 @@ Una desconexión temporal se indica en el enlace de la barra de Inicio. El Mando
 | `GET /api/v1/buscar` | "Dentro de los libros" en Buscar |
 | `GET /api/v1/archivo/{huella}` | Descargar o leer sin descargar, con `Range` para reanudar |
 | `GET /api/v1/portada/{edicion}` | Portadas que faltan de lo elegido |
+| `GET /api/v1/audiolibros` | Tras cada sincronización: los audiolibros de los libros elegidos. Un NB Books anterior a la 1.1.0 responde 404 y no hay lista |
+| `GET /api/v1/audiolibros/{id}` | Al descargar uno: sus capítulos, frases y marcas |
+| `GET /api/v1/audio/{id}` | El audio, con `Range` para reanudar |
 | `POST /api/v1/cambios` | Cada sincronización, en tandas de 300 por lista |
 | `GET /api/v1/control` | Leer en el PC |
 
@@ -48,18 +51,21 @@ continúa donde quedó.
 
 | Entidad | Efecto en el teléfono |
 |---|---|
-| `edicion` | Se inserta o actualiza. Un archivo descargado sigue valiendo solo si su huella no cambió; si cambió, se borra |
+| `edicion` | Se inserta o actualiza, con las correcciones de «Quién es quién» (`nombres`); si hay una de aquí sin subir, vale la de aquí. `largo` da el grosor del lomo en el librero. Un archivo descargado sigue valiendo solo si su huella no cambió; si cambió, se borra |
 | `coleccion` | Se sustituye entera |
 | `anotacion`, `sesion`, `vocabulario`, `repaso` | Se suman por `id`; una baja del PC marca `baja_en` |
 | `progreso` | Posición del dispositivo `pc`; la del teléfono no se toca |
-| `tarjeta` | Se guarda y su estado se recalcula con SM-2 desde el registro de repasos |
+| `tarjeta` | Se guarda y su estado se recalcula con SM-2 desde el registro de repasos. `clase` dice si es `propia`, de `vocabulario` o `generada`: solo las propias se editan aquí, y una con cambios sin subir no se pisa |
 | `nota` | Se guarda con su `revision` |
-| Lápida de `edicion` | Se eliminan la edición, sus archivos y sus posiciones, anotaciones, sesiones, palabras, tarjetas y repasos asociados |
+| Lápida de `edicion` | Se eliminan la edición, sus archivos y sus posiciones, anotaciones, sesiones, palabras, tarjetas, repasos y correcciones de nombres asociados |
 
 ## 5. Qué sube la app
 
-Anotaciones, posiciones del teléfono, sesiones, vocabulario, repasos y notas marcadas como pendientes. Lo que pertenece
-a un libro con `origen = telefono` se filtra antes de construir el envío. Lo que el PC confirma deja de estar
+Anotaciones, posiciones del teléfono, sesiones, vocabulario, tarjetas propias, repasos y notas marcadas como pendientes,
+y las correcciones de nombres en el orden en que se hicieron. Lo que pertenece a un libro con `origen = telefono` se
+aparta en la consulta. Un repaso de una tarjeta que aún no ha subido espera a que suba. Una corrección rechazada se
+descarta: volver a enviarla daría lo mismo. De los audiolibros sube por dónde se va y cuándo (`escuchas`); el PC se queda
+con lo más reciente. Lo que el PC confirma deja de estar
 pendiente si la fila corresponde al lote enviado. Las posiciones rechazadas y las versiones editadas durante la subida siguen pendientes. Si una nota cambió en el PC mientras se editaba, el PC la guarda como copia
 (`notas_copiadas`) y la del teléfono se sustituye por las dos que llegan con el manifiesto.
 

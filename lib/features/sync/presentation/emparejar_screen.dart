@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_zxing/flutter_zxing.dart';
@@ -5,9 +8,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/i18n/i18n.dart';
 import '../../../shared/theme/nb_colors.dart';
+import '../../../shared/theme/nb_estilo.dart';
 import '../../../shared/theme/nb_theme.dart';
 import '../../../shared/widgets/app_icons.dart';
 import '../../../shared/widgets/sub_header.dart';
+import '../../suite/suite_hub.dart';
 import '../application/sync_controller.dart';
 import '../data/pairing_repository.dart';
 import '../data/qr_payload.dart';
@@ -42,8 +47,29 @@ class EmparejarScreen extends ConsumerStatefulWidget {
 class _EmparejarScreenState extends ConsumerState<EmparejarScreen> {
   bool _manual = false;
   bool _ocupado = false;
+
+  /// Fallo al abrir la cámara (casi siempre, permiso negado). Se explica en
+  /// vez de dejar el visor en negro.
+  Exception? _errorCamara;
+
+  static const MethodChannel _sistema = MethodChannel('com.nbbooks/sistema');
+
+  Future<void> _abrirAjustes() async {
+    try {
+      await _sistema.invokeMethod<bool>('abrirAjustes');
+    } on PlatformException {
+      // Sin ajustes que abrir: queda el código escrito como alternativa.
+    } on MissingPluginException {
+      // Ídem.
+    }
+  }
+
   bool _leido = false;
   String? _fallo;
+
+  /// El último código leído era la invitación de NB Mesh de NB Hub.
+  bool _codigoDeHub = false;
+  String? _invitacion;
   final TextEditingController _direccion = TextEditingController();
   final TextEditingController _codigo = TextEditingController();
 
@@ -82,9 +108,22 @@ class _EmparejarScreenState extends ConsumerState<EmparejarScreen> {
     if (_leido || _ocupado || !code.isValid || raw == null) {
       return;
     }
+    if (esInvitacionNbMesh(raw)) {
+      setState(() {
+        _codigoDeHub = true;
+        _invitacion = raw;
+        _fallo = tr(
+          'Ese código vincula el teléfono con NB Hub para toda la suite: escanéalo en NB Hub Mobile. Para NB Books, usa el código de Dispositivos de NB Books en el PC.',
+        );
+      });
+      return;
+    }
     final QrPairingPayload? qr = QrPairingPayload.tryParse(raw);
     if (qr == null) {
-      setState(() => _fallo = tr('Ese código no es de NB Books.'));
+      setState(() {
+        _codigoDeHub = false;
+        _fallo = tr('Ese código no es de NB Books.');
+      });
       return;
     }
     _leido = true;
@@ -117,6 +156,19 @@ class _EmparejarScreenState extends ConsumerState<EmparejarScreen> {
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                 child: Text(_fallo!, style: TextStyle(color: c.accent)),
               ),
+            if (_codigoDeHub &&
+                (ref.watch(nbHubInstaladoProvider).value ?? false))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                child: FilledButton(
+                  onPressed: () => unawaited(
+                    ref
+                        .read(nbHubMobileProvider)
+                        .abrir(invitacion: _invitacion),
+                  ),
+                  child: Text(tr('Abrir NB Hub Mobile')),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: TextButton(
@@ -144,20 +196,30 @@ class _EmparejarScreenState extends ConsumerState<EmparejarScreen> {
   Widget _escaner(NbColors c) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 24),
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(context.estilo.radioTarjeta),
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          ReaderWidget(
-            codeFormat: Format.qrCode,
-            onScan: _alLeer,
-            showGallery: false,
-            showToggleCamera: false,
-            showScannerOverlay: false,
-            cropPercent: 0.7,
-            scanDelay: const Duration(milliseconds: 250),
-            loading: const ColoredBox(color: Colors.black),
-          ),
+          if (_errorCamara != null)
+            CamaraNoDisponible(
+              onAbrirAjustes: () => unawaited(_abrirAjustes()),
+              onEscribir: () => setState(() => _manual = true),
+            )
+          else
+            ReaderWidget(
+              codeFormat: Format.qrCode,
+              onControllerCreated: (_, Exception? error) {
+                if (!mounted || error == null) return;
+                setState(() => _errorCamara = error);
+              },
+              onScan: _alLeer,
+              showGallery: false,
+              showToggleCamera: false,
+              showScannerOverlay: false,
+              cropPercent: 0.7,
+              scanDelay: const Duration(milliseconds: 250),
+              loading: const ColoredBox(color: Colors.black),
+            ),
           IgnorePointer(
             child: Center(
               child: Container(
@@ -165,7 +227,9 @@ class _EmparejarScreenState extends ConsumerState<EmparejarScreen> {
                 height: 230,
                 decoration: BoxDecoration(
                   border: Border.all(color: c.accent, width: 3),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(
+                    context.estilo.radioTarjeta,
+                  ),
                 ),
               ),
             ),
@@ -224,5 +288,55 @@ class _EmparejarScreenState extends ConsumerState<EmparejarScreen> {
             : Text(tr('Emparejar')),
       ),
     ],
+  );
+}
+
+/// Lo que se ve cuando la cámara no se pudo abrir: el motivo probable, el
+/// camino a los ajustes del sistema y la alternativa de escribir el código.
+class CamaraNoDisponible extends StatelessWidget {
+  const CamaraNoDisponible({
+    super.key,
+    required this.onAbrirAjustes,
+    required this.onEscribir,
+  });
+
+  final VoidCallback onAbrirAjustes;
+  final VoidCallback onEscribir;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.black,
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(
+              Icons.no_photography_outlined,
+              color: Colors.white,
+              size: 40,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              tr(
+                'NB Books no tiene permiso para usar la cámara. Actívalo en los ajustes del teléfono o escribe el código.',
+              ),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: onAbrirAjustes,
+              child: Text(tr('Abrir ajustes')),
+            ),
+            TextButton(
+              onPressed: onEscribir,
+              child: Text(tr('Escribir el código')),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }

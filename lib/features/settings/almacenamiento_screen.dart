@@ -11,6 +11,7 @@ import '../../shared/theme/nb_theme.dart';
 import '../../shared/widgets/app_icons.dart';
 import '../../shared/widgets/portada.dart';
 import '../../shared/widgets/sub_header.dart';
+import '../audiobooks/escucha.dart';
 import '../library/application/biblioteca.dart';
 import '../profile/perfil.dart';
 import '../sync/application/sync_controller.dart';
@@ -54,7 +55,10 @@ class _AlmacenamientoScreenState extends ConsumerState<AlmacenamientoScreen> {
         .fold<int>(0, (int t, Edicion e) => t + tam[e.id]!);
     final int cache = ref.read(syncRepositoryProvider).bytesTemporales();
     final int portadas = ref.read(syncRepositoryProvider).bytesPortadas();
-    final int total = delPc + delTelefono + cache + portadas;
+    // Se vuelve a contar al descargar o quitar uno.
+    ref.watch(audiolibrosProvider);
+    final int audio = ref.read(audiolibrosRepositoryProvider).bytesEnDisco();
+    final int total = delPc + delTelefono + audio + cache + portadas;
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -81,6 +85,7 @@ class _AlmacenamientoScreenState extends ConsumerState<AlmacenamientoScreen> {
                 partes: <(int, Color)>[
                   (delPc, c.accent),
                   (delTelefono, c.accent.withValues(alpha: 0.55)),
+                  (audio, c.text2),
                   (cache, c.text3),
                   (portadas, c.line2),
                 ],
@@ -96,6 +101,7 @@ class _AlmacenamientoScreenState extends ConsumerState<AlmacenamientoScreen> {
               texto: tr('Libros del teléfono'),
               bytes: delTelefono,
             ),
+            _Leyenda(color: c.text2, texto: tr('Audiolibros'), bytes: audio),
             _Leyenda(
               color: c.text3,
               texto: tr('Caché de leer sin descargar'),

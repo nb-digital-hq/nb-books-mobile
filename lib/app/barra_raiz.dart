@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../features/profile/perfil.dart';
 import '../shared/widgets/top_bar.dart';
 
-/// La barra de las cuatro pestañas: el avatar de la persona abre Ajustes.
+/// La barra de las pestañas: el avatar de la persona abre Ajustes.
 class BarraRaiz extends ConsumerWidget {
   const BarraRaiz({
     super.key,

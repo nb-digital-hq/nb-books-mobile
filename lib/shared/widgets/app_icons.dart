@@ -9,6 +9,14 @@ abstract final class AppIcons {
   static const IconData search = Icons.search_rounded;
   static const IconData study = Icons.school_outlined;
 
+  // Audiolibros.
+  static const IconData audiobooks = Icons.headphones_rounded;
+  static const IconData play = Icons.play_arrow_rounded;
+  static const IconData jump = Icons.replay_rounded;
+  static const IconData sleep = Icons.bedtime_outlined;
+  static const IconData narrator = Icons.face_outlined;
+  static const IconData narratorOn = Icons.face_rounded;
+
   // Lectura.
   static const IconData read = Icons.menu_book_rounded;
   static const IconData toc = Icons.toc_rounded;
@@ -20,6 +28,7 @@ abstract final class AppIcons {
   static const IconData annotations = Icons.comment_outlined;
   static const IconData typography = Icons.text_fields_rounded;
   static const IconData voice = Icons.record_voice_over_outlined;
+  static const IconData vibration = Icons.vibration_rounded;
   static const IconData stopVoice = Icons.stop_circle_outlined;
   static const IconData prevPage = Icons.chevron_left_rounded;
   static const IconData nextPage = Icons.chevron_right_rounded;
@@ -32,6 +41,8 @@ abstract final class AppIcons {
   // Biblioteca y sincronización.
   static const IconData laptop = Icons.computer_rounded;
   static const IconData phone = Icons.smartphone_rounded;
+  static const IconData hub = Icons.devices_rounded;
+  static const IconData playlist = Icons.queue_music_rounded;
   static const IconData qr = Icons.qr_code_scanner_rounded;
   static const IconData sync = Icons.sync_rounded;
   static const IconData download = Icons.download_rounded;
@@ -50,6 +61,10 @@ abstract final class AppIcons {
 
   // Estudio.
   static const IconData cards = Icons.style_outlined;
+  static const IconData people = Icons.groups_outlined;
+  static const IconData year = Icons.calendar_month_outlined;
+  static const IconData today = Icons.today_outlined;
+  static const IconData challenge = Icons.extension_outlined;
   static const IconData notes = Icons.description_outlined;
   static const IconData vocabulary = Icons.translate_rounded;
 
@@ -63,6 +78,7 @@ abstract final class AppIcons {
   static const IconData trash = Icons.delete_outline_rounded;
   static const IconData settings = Icons.settings_outlined;
   static const IconData palette = Icons.palette_outlined;
+  static const IconData layout = Icons.dashboard_outlined;
   static const IconData globe = Icons.public_rounded;
   static const IconData info = Icons.info_outline_rounded;
   static const IconData chevronRight = Icons.chevron_right_rounded;
@@ -72,6 +88,8 @@ abstract final class AppIcons {
   static const IconData done = Icons.task_alt_rounded;
   static const IconData storage = Icons.sd_storage_outlined;
   static const IconData sliders = Icons.tune_rounded;
+  static const IconData save = Icons.save_alt_rounded;
+  static const IconData lock = Icons.lock_outline_rounded;
   static const IconData image = Icons.image_outlined;
   static const IconData grid = Icons.grid_view_rounded;
   static const IconData list = Icons.view_agenda_outlined;

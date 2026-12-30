@@ -30,6 +30,24 @@ void main() {
     );
   });
 
+  test(
+    'el título del libro, que en la página no se ve, no entra en la cita',
+    () {
+      expect(
+        fraseLegible(
+          'Mi libro CAPÍTULO 5 Nunca',
+          alEmpezar: true,
+          titulo: 'Mi libro',
+        ),
+        'CAPÍTULO 5 Nunca',
+      );
+      expect(
+        fraseLegible('Mi libro empieza', titulo: 'Mi libro'),
+        'Mi libro empieza',
+      );
+    },
+  );
+
   test('una palabra repetida a mitad de capítulo no se toca', () {
     expect(fraseLegible('muy muy lejos', despues: '.'), 'muy muy lejos');
   });

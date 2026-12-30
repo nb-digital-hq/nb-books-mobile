@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:file_picker/file_picker.dart';
 
+import '../../core/i18n/i18n.dart';
 import '../../core/motor/motor.dart';
 import '../../data/db/database.dart';
 
@@ -18,9 +19,9 @@ const Map<String, String> kTiposPorExtension = <String, String>{
 /// la app (el archivo original no se toca) y quedan con `origen = telefono`:
 /// nunca suben al PC, ni ellos ni lo que se anote en ellos.
 ///
-/// Devuelve cuántos entraron. Un libro que ya estaba (misma huella) no se
-/// duplica.
-Future<int> anadirLibrosDelTelefono(
+/// Devuelve cuántos entraron y cuántos ya estaban (misma huella), que no se
+/// duplican.
+Future<({int entraron, int yaEstaban})> anadirLibrosDelTelefono(
   AppDatabase db,
   Directory docs, {
   void Function()? formatoNoAdmitido,
@@ -30,11 +31,12 @@ Future<int> anadirLibrosDelTelefono(
     allowedExtensions: kTiposPorExtension.keys.toList(),
   );
   if (elegidos.isEmpty) {
-    return 0;
+    return (entraron: 0, yaEstaban: 0);
   }
   final Directory destino = Directory('${docs.path}/telefono')
     ..createSync(recursive: true);
   int entraron = 0;
+  int yaEstaban = 0;
   for (final PlatformFile f in elegidos) {
     final String? ruta = f.path;
     final String ext = (f.extension ?? '').toLowerCase();
@@ -49,6 +51,7 @@ Future<int> anadirLibrosDelTelefono(
     final String huella = await Motor.huella(ruta);
     final String id = 'telefono-${huella.split(':').last.substring(0, 32)}';
     if (await db.edicion(id) != null) {
+      yaEstaban++;
       continue;
     }
     final File copia = File(
@@ -63,7 +66,7 @@ Future<int> anadirLibrosDelTelefono(
     }
     final String titulo = (m['titulo'] as String?)?.trim().isNotEmpty == true
         ? m['titulo'] as String
-        : f.name.replaceAll(RegExp(r'\.[^.]+$'), '').replaceAll('_', ' ');
+        : tituloDelArchivo(f.name);
     await db
         .into(db.ediciones)
         .insert(
@@ -86,7 +89,29 @@ Future<int> anadirLibrosDelTelefono(
         );
     entraron++;
   }
-  return entraron;
+  return (entraron: entraron, yaEstaban: yaEstaban);
+}
+
+/// Lo que se le dice a la persona al terminar de añadir; `null`, nada que decir.
+/// Con los libros del teléfono [ocultos] hay que avisarlo: si no, «añadido» y no
+/// verlo por ningún lado parece un fallo.
+String? avisoDeAnadidos(
+  ({int entraron, int yaEstaban}) r, {
+  required bool ocultos,
+}) {
+  final int n = r.entraron;
+  if (n == 0) {
+    if (r.yaEstaban == 0) return null;
+    return r.yaEstaban == 1
+        ? tr('Ese libro ya lo tenías.')
+        : tr('Esos libros ya los tenías.');
+  }
+  final String hecho = n == 1
+      ? tr('1 libro añadido.')
+      : tr('{n} libros añadidos.', <String, Object?>{'n': n});
+  return ocultos
+      ? '$hecho ${tr('Los libros del teléfono están ocultos.')}'
+      : hecho;
 }
 
 /// Quita un libro del teléfono: el archivo copiado y todo lo que cuelga de él.
@@ -103,18 +128,18 @@ Future<void> quitarLibroDelTelefono(AppDatabase db, Edicion e) async {
       }
     }
   }
-  await db.transaction(() async {
-    await (db.delete(
-      db.anotaciones,
-    )..where(($AnotacionesTable a) => a.edicion.equals(e.id))).go();
-    await (db.delete(
-      db.posiciones,
-    )..where(($PosicionesTable p) => p.edicion.equals(e.id))).go();
-    await (db.delete(
-      db.sesiones,
-    )..where(($SesionesTable s) => s.edicion.equals(e.id))).go();
-    await (db.delete(
-      db.ediciones,
-    )..where(($EdicionesTable x) => x.id.equals(e.id))).go();
-  });
+  await db.olvidarEdicion(e.id);
+}
+
+/// El nombre de un archivo, para enseñarlo como título: sin la extensión y con espacios
+/// donde lleva guiones por no poder llevarlos.
+String tituloDelArchivo(String nombre) {
+  final String t = nombre
+      .replaceAll(RegExp(r'\.[^.]+$'), '')
+      .replaceAll('_', ' ')
+      .trim();
+  final String limpio = t.contains(' ') ? t : t.replaceAll('-', ' ');
+  return limpio.isEmpty
+      ? nombre
+      : limpio[0].toUpperCase() + limpio.substring(1);
 }

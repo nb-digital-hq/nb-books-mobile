@@ -4,7 +4,7 @@
 
 | Suite | Qué comprueba |
 |---|---|
-| `test/data/` | El esquema: una posición que no es un Locator se rechaza en la base; `origen` solo admite `pc` o `telefono` |
+| `test/data/` | La migración desde la 1.0.0 y el esquema: una posición que no es un Locator se rechaza en la base; `origen` solo admite `pc` o `telefono` |
 | `test/features/sync/` | Las respuestas grabadas por NB Books se aplican como el contrato dice, y una lápida quita la edición |
 | `test/features/local_books/` | Lo anotado en un libro del teléfono nunca llega al PC |
 | `test/features/library/` | Las estanterías: un libro en cada autor, series por su número, colecciones con lo que hay, orden sin tildes; los filtros y el orden de Biblioteca |

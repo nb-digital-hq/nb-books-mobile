@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/audiobooks/escucha_screen.dart';
 import '../shared/theme/nb_colors.dart';
+import '../shared/theme/nb_estilo.dart';
 import '../shared/widgets/bottom_nav.dart';
 import 'tab_reselect.dart';
 import '../core/i18n/i18n.dart';
@@ -96,12 +98,37 @@ class _AppShellState extends ConsumerState<AppShell> {
       // Inicio o doble atrás para salir).
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) => _onPop(didPop),
-      child: Scaffold(
-        backgroundColor: c.bg,
-        body: SafeArea(bottom: false, child: widget.navigationShell),
-        bottomNavigationBar: BottomNav(
-          currentIndex: widget.navigationShell.currentIndex,
-          onTap: _onTap,
+      // Nítido: un velo del color ambiente del tema detrás de pestañas y barra
+      // (la barra es transparente y se funde con él), como en el escritorio.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.bg,
+          gradient: context.estilo.fondoAmbiente
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[
+                    Color.alphaBlend(c.ambient.withValues(alpha: 0.16), c.bg),
+                    c.bg,
+                    Color.alphaBlend(c.ambient.withValues(alpha: 0.10), c.bg),
+                  ],
+                  stops: const <double>[0, 0.45, 1],
+                )
+              : null,
+        ),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: SafeArea(bottom: false, child: widget.navigationShell),
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const BarraDeEscucha(),
+              BottomNav(
+                currentIndex: widget.navigationShell.currentIndex,
+                onTap: _onTap,
+              ),
+            ],
+          ),
         ),
       ),
     );

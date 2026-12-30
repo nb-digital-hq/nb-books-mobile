@@ -48,6 +48,28 @@ void main() {
     );
   });
 
+  test(
+    'una tarjeta puede no salir de un pasaje, pero no de un número',
+    () async {
+      TarjetasCompanion tarjeta(String id, String? locator) =>
+          TarjetasCompanion.insert(
+            id: id,
+            tipo: 'flashcard',
+            anverso: 'p',
+            reverso: 'r',
+            base: '{}',
+            venceEn: '2026-01-01T00:00:00Z',
+            locator: Value<String?>(locator),
+          );
+      await db.into(db.tarjetas).insert(tarjeta('a', null));
+      await db.into(db.tarjetas).insert(tarjeta('b', '{"href":"c"}'));
+      await expectLater(
+        db.into(db.tarjetas).insert(tarjeta('c', '1234')),
+        throwsA(isA<SqliteException>()),
+      );
+    },
+  );
+
   test('la base rechaza un JSON sin href', () async {
     await expectLater(
       db.into(db.anotaciones).insert(anotacion('{"progression":0.5}')),

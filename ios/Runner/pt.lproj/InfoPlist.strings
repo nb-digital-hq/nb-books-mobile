@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "O NB Books usa a câmera só para ler o código de emparelhamento mostrado no seu computador.";
+"NSLocalNetworkUsageDescription" = "O NB Books procura seu computador na rede local para sincronizar livros e progresso, sem passar pela internet.";

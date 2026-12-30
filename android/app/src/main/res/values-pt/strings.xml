@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_lectura">Continuar lendo</string>
+    <string name="widget_lectura_detalle">Seu livro, quanto já leu e um toque para continuar</string>
+    <string name="widget_escucha">Audiolivro</string>
+    <string name="widget_escucha_detalle">O que você está ouvindo, com seus controles</string>
+    <string name="widget_ej_titulo">Seu próximo livro</string>
+    <string name="widget_ej_capitulo">Mais um capítulo</string>
+    <string name="widget_ej_autor">Autoria</string>
+    <string name="widget_ej_queda">Faltam 2 h 10 min</string>
+    <string name="widget_continuar">Continuar</string>
+    <string name="widget_play">Reproduzir ou pausar</string>
+    <string name="widget_atras">Voltar 15 segundos</string>
+    <string name="widget_adelante">Avançar 30 segundos</string>
+</resources>

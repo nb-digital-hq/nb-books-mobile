@@ -15,20 +15,34 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../../audiobooks/audiolibro.dart' show tituloDeCapitulo;
+import '../../library/application/biblioteca.dart'
+    show progresionDePosicion, vaMasAdelante;
 import '../../library/presentation/libro_widgets.dart' show porcentajeLegible;
+import '../application/barra_de_paginas.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/motor/motor.dart';
 import '../../../core/utils/ids.dart';
 import '../../../data/db/database.dart';
 import '../../../shared/theme/nb_colors.dart';
+import '../../../shared/theme/nb_estilo.dart';
 import '../../../shared/theme/theme_controller.dart';
 import '../../../shared/theme/nb_theme.dart';
 import '../../../shared/widgets/app_icons.dart';
-import '../../../shared/widgets/sheet.dart';
+import '../../audiobooks/escucha.dart';
+import '../../narrador/ajustes_de_voz.dart';
+import '../../narrador/escenario.dart';
+import '../../narrador/narrador_en_esquina.dart';
+import '../../narrador/narrador_en_pantalla.dart';
+import '../../narrador/voz_del_telefono.dart';
+import '../../study/tarjeta_editor.dart';
 import '../../sync/application/sync_controller.dart';
 import '../application/ajustes_de_lectura.dart';
+import '../application/frase_en_pagina.dart';
+import '../application/frases_de_voz.dart';
 import '../application/guardado_de_posicion.dart';
+import 'quien_es_quien_hoja.dart';
 import 'ajustes_de_lectura_sheet.dart';
 import 'lector_html.dart';
 
@@ -106,16 +120,21 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
 
   bool _controles = false;
   String _seleccion = '';
+
+  /// Lo que va justo delante de lo seleccionado: dice cuál es, si se repite.
+  String _antes = '';
   Map<String, dynamic>? _locatorActual;
   // Se toma al crear la pantalla. Con `late` se evaluaba la primera vez que
   // se leía, que era al cerrar: toda sesión duraba cero segundos.
   final String _inicioSesion = ahoraIso();
   Map<String, dynamic>? _desdeSesion;
 
-  final FlutterTts _tts = FlutterTts();
+  /// Lo más lejos que se ha leído, de 0 a 1: lo que «Quién es quién» puede contar
+  /// sin destripar. Volver atrás no lo baja, y saltar a mirar no lo sube.
+  double _alcance = 0;
+
+  late final FlutterTts _tts;
   bool _hablando = false;
-  double _ritmoVoz = 0.5;
-  Map<String, String>? _vozElegida;
   Timer? _avance;
   double _velocidad = 0;
   final GuardadoDePosicion _guardar = GuardadoDePosicion();
@@ -124,6 +143,18 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
   bool _midiendoCapitulos = false;
   (int, Future<Pintado?>)? _siguientePagina;
   int _turnoVoz = 0;
+
+  /// El capítulo que está leyendo la voz, que puede no ser el que se ve.
+  int _capituloDeLaVoz = -1;
+
+  /// Lo que se está diciendo y por dónde va, para el narrador en pantalla. El avance
+  /// es nulo si la voz del teléfono no dice por qué palabra va.
+  /// La frase que suena en una página pintada: en cuál y dónde.
+  final ValueNotifier<(int, List<Rect>)> _marcada =
+      ValueNotifier<(int, List<Rect>)>((0, const <Rect>[]));
+
+  final ValueNotifier<(String, double?)> _dicho =
+      ValueNotifier<(String, double?)>(('', null));
 
   // Se guardan al montar: al cerrar el lector hay que apuntar la sesión, y
   // en `dispose` ya no se puede leer de los proveedores.
@@ -136,6 +167,7 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
     super.initState();
     _db = ref.read(databaseProvider);
     _sync = ref.read(syncProvider.notifier);
+    _tts = ref.read(ttsProvider);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     unawaited(_abrir());
   }
@@ -145,6 +177,8 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _avance?.cancel();
     ++_turnoVoz;
+    _dicho.dispose();
+    _marcada.dispose();
     final Future<void> guardado = _guardar.vaciar();
     _vigilante?.cancel();
     _canalLector.setMethodCallHandler(null);
@@ -198,6 +232,7 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
           destino = jsonDecode(p.locator) as Map<String, dynamic>;
         }
       }
+      _alcance = await _db.alcance(e.id);
       if (!mounted) {
         Motor.cerrar(a.id);
         return;
@@ -222,9 +257,38 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
       } else {
         await _irAPagina(await _paginaDe(destino) ?? 1);
       }
+      if (widget.destino == null) {
+        await _ofrecerElPc();
+      }
     } on MotorException catch (e) {
       if (mounted) setState(() => _fallo = mensajeDelMotor(e.codigo));
     }
+  }
+
+  /// Si en el PC se va más adelante, lo dice y ofrece saltar. Cada dispositivo
+  /// guarda su posición y ninguna pisa a la otra, así que se pregunta en lugar
+  /// de mover la lectura sin avisar.
+  Future<void> _ofrecerElPc() async {
+    final Posicion? pc = await _db.posicion(_edicion!.id, 'pc');
+    if (pc == null ||
+        !vaMasAdelante(pc, await _db.posicion(_edicion!.id, 'telefono')) ||
+        !mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 8),
+          content: Text(
+            tr('En el PC vas más adelante: {p}.', <String, Object?>{
+              'p': porcentajeLegible(progresionDePosicion(pc)),
+            }),
+          ),
+          action: SnackBarAction(label: tr('Ir ahí'), onPressed: _irAlPc),
+        ),
+      );
   }
 
   void _prepararWeb() {
@@ -248,7 +312,7 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
       );
     _web = w;
     // En Android la página se carga cuando la vista ya está puesta y con la
-    // prioridad fijada (MainActivity.mantenerLectores); si el aviso no llega,
+    // prioridad fijada (PrincipalActivity.mantenerLectores); si el aviso no llega,
     // se carga igual al poco.
     bool cargada = false;
     void cargar() {
@@ -440,14 +504,17 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
         _paginasCap = (d['paginas'] as num?)?.toInt() ?? 1;
         final String? cita = d['cita'] as String?;
         if (cita != null) {
-          _apuntar(cita);
+          _apuntar(cita, alFinal: d['alFinal'] == true);
         }
         if (mounted) {
           setState(() {});
         }
       case 'seleccion':
         if (mounted) {
-          setState(() => _seleccion = (d['texto'] as String? ?? '').trim());
+          setState(() {
+            _seleccion = (d['texto'] as String? ?? '').trim();
+            _antes = d['antes'] as String? ?? '';
+          });
         }
       case 'pasar':
         await _pasar((d['dir'] as num).toInt());
@@ -463,9 +530,23 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
     }
   }
 
+  static double? _progresion(Map<String, dynamic>? l) =>
+      ((l?['locations'] as Map<String, dynamic>?)?['totalProgression'] as num?)
+          ?.toDouble();
+
+  void _llegarA(Map<String, dynamic> l) {
+    final double? desde = _progresion(_locatorActual);
+    final double? hasta = _progresion(l);
+    if (desde != null && hasta != null) {
+      _alcance = Motor.avanzar(_alcance, desde, hasta);
+    }
+    _locatorActual = l;
+    _desdeSesion ??= l;
+  }
+
   /// Apunta dónde va la lectura. El Locator lo construye el motor a partir de
   /// la cita, igual que en el PC; se escribe al parar, no en cada paso.
-  void _apuntar(String cita) {
+  void _apuntar(String cita, {bool alFinal = false}) {
     final double pista = _dondeVoy();
     final int capitulo = _capitulo;
     _guardar.programar(() async {
@@ -480,8 +561,12 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
         if (_lomo.isNotEmpty && l['href'] != _lomo[capitulo]) {
           return;
         }
-        _locatorActual = l;
-        _desdeSesion ??= l;
+        // La cita dice dónde empieza el último párrafo. Con su final a la vista está
+        // todo leído: en un relato corto no llegaba a terminado.
+        if (alFinal && capitulo == _lomo.length - 1) {
+          (l['locations'] as Map<String, dynamic>?)?['totalProgression'] = 1.0;
+        }
+        _llegarA(l);
         await _db.apuntarPosicion(
           _edicion!.id,
           jsonEncode(l),
@@ -542,8 +627,7 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
         <String, dynamic>{'kind': 'page', 'value': n},
       );
       if (!mounted || turno != _turnoPagina) return;
-      _locatorActual = l;
-      _desdeSesion ??= l;
+      _llegarA(l);
       setState(() {
         _pagina = n;
         _imagen = p.ruta;
@@ -599,8 +683,13 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
     unawaited(_sync.sincronizar());
   }
 
-  Future<void> _anotar(String tipo, {String? nota, String? seleccion}) async {
-    final String cita = seleccion ?? _seleccion;
+  Future<void> _anotar(
+    String tipo, {
+    String? nota,
+    ({String cita, String antes})? seleccion,
+  }) async {
+    final (:String cita, :String antes) =
+        seleccion ?? (cita: _seleccion, antes: _antes);
     if (cita.isEmpty || _edicion == null) {
       return;
     }
@@ -610,6 +699,7 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
         _apertura!.id,
         cita,
         pista: pista,
+        antes: antes,
       );
       await _db.anotar(
         AnotacionesCompanion.insert(
@@ -635,9 +725,56 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
     }
   }
 
+  /// Una tarjeta de lo seleccionado, con la cita puesta y vuelta al pasaje.
+  Future<void> _hacerTarjeta() async {
+    final String cita = _seleccion;
+    if (cita.isEmpty || _edicion == null) return;
+    try {
+      final Map<String, dynamic> l = await Motor.locatorDeCita(
+        _apertura!.id,
+        cita,
+        pista: _dondeVoy(),
+        antes: _antes,
+      );
+      await _web?.runJavaScript('nb.soltarSeleccion();');
+      if (!mounted) return;
+      setState(() => _seleccion = '');
+      await editarTarjeta(
+        context,
+        pasaje: (edicion: _edicion!.id, cita: cita, locator: l),
+      );
+    } on MotorException catch (e) {
+      _avisar(mensajeDelMotor(e.codigo));
+    }
+  }
+
+  Future<void> _quienEsQuien() async {
+    // Las correcciones pueden haber llegado del PC con el libro abierto.
+    final Edicion? e = await _db.edicion(widget.edicionId);
+    if (e == null || !mounted) return;
+    final Map<String, dynamic>? l = await mostrarQuienEsQuien(
+      context,
+      documento: _apertura!.id,
+      edicion: e,
+      alcance: math.max(_alcance, _progresion(_locatorActual) ?? 0),
+    );
+    if (l == null || !mounted) return;
+    if (_esTexto) {
+      await _ir(l);
+    } else {
+      await _irAPagina(await _paginaDe(l) ?? _pagina);
+    }
+    if (mounted) setState(() => _controles = false);
+  }
+
   Future<void> _marcador() async {
     final Map<String, dynamic>? l = _locatorActual;
     if (l == null || _edicion == null) {
+      return;
+    }
+    // Pulsar dos veces en el mismo sitio no deja dos marcadores.
+    if (await _db.hayMarcadorEn(_edicion!.id, l)) {
+      if (mounted) _avisar(tr('Ya tenías un marcador aquí.'));
       return;
     }
     await _db.anotar(
@@ -656,7 +793,10 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
   Future<void> _escribirNota() async {
     // La selección se guarda antes de abrir el diálogo: el teclado encoge la
     // página, el texto se recoloca y la selección de la página se pierde.
-    final String seleccion = _seleccion;
+    final ({String cita, String antes}) seleccion = (
+      cita: _seleccion,
+      antes: _antes,
+    );
     final TextEditingController t = TextEditingController();
     final String? nota = await showDialog<String>(
       context: context,
@@ -737,46 +877,55 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
   Future<void> _alternarVoz() async {
     final int turno = ++_turnoVoz;
     if (_hablando) {
-      setState(() => _hablando = false);
+      _callado();
       await _tts.stop();
       return;
     }
-    setState(() => _hablando = true);
+    // Los controles se apartan: taparían lo que se lee.
+    setState(() {
+      _hablando = true;
+      _controles = false;
+    });
+    // Dos voces a la vez no se entienden.
+    unawaited(ref.read(escuchaProvider.notifier).pausar());
     bool leyo = false;
     try {
-      final List<Map<String, String>> voces = await _vocesDelDispositivo();
+      final List<VozDelTelefono> voces = await vocesDelTelefono(_tts);
+      final PreferenciaDeVoz gusto = PreferenciaDeVoz.leer(
+        await _db.ajuste(kVozDelTelefono),
+      );
+      final VozDelTelefono? voz = gusto.para(_edicion?.idioma, voces);
       if (!mounted || turno != _turnoVoz) return;
-      if (voces.isEmpty) {
-        _avisar(tr('No hay voces locales disponibles.'));
-        return;
-      }
-      final String? idioma = _edicion?.idioma?.split('-').first.toLowerCase();
-      final Map<String, String> voz =
-          _vozElegida ??
-          voces.firstWhere(
-            (Map<String, String> v) =>
-                v['locale']?.split('-').first.toLowerCase() == idioma,
-            orElse: () => voces.firstWhere(
-              (Map<String, String> v) =>
-                  v['locale']?.split('-').first ==
-                  localeDe(idiomaActivo).languageCode,
-              orElse: () => voces.first,
-            ),
-          );
-      if (await _tts.setVoice(voz) != 1) {
+      if (voz == null || await _tts.setVoice(voz.pedido) != 1) {
         if (mounted && turno == _turnoVoz) {
           _avisar(tr('No hay voces locales disponibles.'));
         }
         return;
       }
-      await _tts.setSpeechRate(_ritmoVoz);
+      await _tts.setSpeechRate(gusto.ritmo);
       await _tts.awaitSpeakCompletion(true);
+      _tts.setProgressHandler((String texto, int _, int hasta, String _) {
+        if (mounted && turno == _turnoVoz && texto.isNotEmpty) {
+          final double va = (hasta / texto.length).clamp(0, 1);
+          _dicho.value = (texto, va);
+          if (_capitulo == _capituloDeLaVoz) _enPagina('nb.vozVa($va)');
+        }
+      });
       final bool reflow = _esTexto;
       final int inicio = reflow ? _capitulo : _pagina;
       for (int i = inicio; mounted && turno == _turnoVoz; i++) {
         String texto;
+        _capituloDeLaVoz = i;
+        // La página acompaña a la voz, salvo que alguien se haya ido a otra parte.
+        if (i > inicio && (reflow ? _capitulo : _pagina) == i - 1) {
+          await (reflow
+              ? _pintarCapitulo(i, const <String, dynamic>{})
+              : _irAPagina(i));
+          if (!mounted || turno != _turnoVoz) break;
+        }
         if (reflow && i == inicio) {
           if (_web == null) break;
+          _enPagina('nb.empezarVoz()');
           final Object r = await _web!.runJavaScriptReturningResult(
             'nb.textoDesdeAqui()',
           );
@@ -796,8 +945,18 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
           if (!mounted || turno != _turnoVoz) break;
           texto = await Motor.textoDesde(_apertura!.id, l, 0xFFFFFFFF);
         }
-        for (final String bloque in fragmentosDeVoz(texto)) {
+        final List<Tramo> tramos = reflow ? const <Tramo>[] : await _tramos(i);
+        final FraseEnPagina? enPagina = tramos.isEmpty
+            ? null
+            : FraseEnPagina(tramos);
+        if (tramos.isNotEmpty) texto = textoCorrido(tramos);
+        for (final String bloque in frasesDeVoz(texto)) {
           if (!mounted || turno != _turnoVoz) break;
+          if (enPagina != null) _marcada.value = (i, enPagina.marcar(bloque));
+          if (reflow && _capitulo == i) {
+            _enPagina('nb.decir(${jsonEncode(bloque)})');
+          }
+          _dicho.value = (bloque, null);
           if (await _tts.speak(bloque) != 1) return;
           leyo = true;
         }
@@ -814,71 +973,64 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
         _avisar(tr('No hay voces locales disponibles.'));
       }
     } finally {
-      if (mounted && turno == _turnoVoz) setState(() => _hablando = false);
+      if (mounted && turno == _turnoVoz) {
+        _callado();
+      }
     }
   }
 
-  Future<List<Map<String, String>>> _vocesDelDispositivo() async {
-    final Object? disponibles = await _tts.getVoices;
-    if (disponibles is! List<dynamic>) return <Map<String, String>>[];
-    return <Map<String, String>>[
-      for (final Map<Object?, Object?> voz
-          in disponibles.whereType<Map<Object?, Object?>>())
-        if (voz['name'] is String &&
-            voz['locale'] is String &&
-            (defaultTargetPlatform != TargetPlatform.android ||
-                voz['network_required'] == '0'))
-          <String, String>{
-            'name': voz['name']! as String,
-            'locale': voz['locale']! as String,
-            if (voz['identifier'] case final String id) 'identifier': id,
-          },
-    ];
+  /// La voz ya no suena: tampoco queda nada marcado.
+  void _callado() {
+    setState(() => _hablando = false);
+    _marcada.value = (0, const <Rect>[]);
+    _enPagina('nb.callar()');
   }
 
-  Future<void> _ajustarVoz() async {
+  /// Dónde está cada renglón de una página pintada. Sin eso se lee igual, sin marcar.
+  Future<List<Tramo>> _tramos(int pagina) async {
     try {
-      final List<Map<String, String>> voces = await _vocesDelDispositivo();
-      if (!mounted) return;
-      await mostrarHojaMenu<void>(
-        context,
-        builder: (BuildContext ctx) => StatefulBuilder(
-          builder: (BuildContext ctx, StateSetter actualizar) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              ListTile(title: Text(tr('Velocidad de lectura en voz alta'))),
-              Slider(
-                value: _ritmoVoz,
-                min: 0.25,
-                max: 0.75,
-                divisions: 10,
-                label: '${(_ritmoVoz * 200).round()} %',
-                onChanged: (double v) {
-                  actualizar(() => _ritmoVoz = v);
-                  unawaited(_tts.setSpeechRate(v));
-                },
-              ),
-              if (voces.isEmpty)
-                ListTile(title: Text(tr('No hay voces locales disponibles.'))),
-              for (final Map<String, String> voz in voces)
-                ListTile(
-                  title: Text(voz['name']!),
-                  subtitle: Text(voz['locale']!),
-                  selected:
-                      _vozElegida?['name'] == voz['name'] &&
-                      _vozElegida?['locale'] == voz['locale'],
-                  onTap: () async {
-                    actualizar(() => _vozElegida = voz);
-                    await _tts.setVoice(voz);
-                  },
-                ),
-            ],
-          ),
-        ),
+      return tramosDe(
+        await Motor.capaDeTexto(_apertura!.id, <String, dynamic>{
+          'kind': 'page',
+          'value': pagina,
+        }),
       );
-    } on PlatformException {
-      if (mounted) _avisar(tr('No hay voces locales disponibles.'));
+    } on MotorException {
+      return const <Tramo>[];
     }
+  }
+
+  /// Una orden a la página que no hace falta esperar.
+  void _enPagina(String orden) {
+    if (_web != null && _webLista) unawaited(_web!.runJavaScript(orden));
+  }
+
+  Future<void> _ajustarVoz() => ajustarVoz(
+    context,
+    idioma: _edicion?.idioma,
+    alOir: () async {
+      if (_hablando) await _alternarVoz();
+    },
+  );
+
+  /// Lo último que se apartó, para no mandarlo en cada pintado.
+  String _apartado = 'null';
+
+  /// Deja libre en el texto la esquina del narrador, o la devuelve.
+  void _apartarTexto(Size? cuadro, String esquina) {
+    final String h = jsonEncode(
+      cuadro == null
+          ? null
+          : <String, Object>{
+              'arriba': esquina.startsWith('arriba'),
+              'derecha': esquina.endsWith('derecha'),
+              'ancho': cuadro.width + kAireDelCuadro * 2,
+              'alto': cuadro.height + kAireDelCuadro * 2,
+            },
+    );
+    if (h == _apartado) return;
+    _apartado = h;
+    _enPagina('nb.hueco($h)');
   }
 
   void _alternarAvance() {
@@ -979,11 +1131,8 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
 
   Future<void> _ajustes() async {
     await mostrarAjustesDeLectura(context);
+    // La página se queda en el párrafo que se leía, con la letra que sea.
     await _aplicarEstilo();
-    if (_esTexto && _webLista) {
-      final double p = _progresoCapitulo;
-      await _web!.runJavaScript('nb.situar({progresion: $p});');
-    }
   }
 
   // --- Pintar -------------------------------------------------------------
@@ -994,6 +1143,12 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
     final AjustesDeLectura a = ref.watch(ajustesDeLecturaProvider);
     // La página cambia a la vez que la hoja de ajustes o el tema, no al cerrarla:
     // es la vista previa sobre el propio libro.
+    ref.listen<bool>(
+      escuchaProvider.select((Escucha? e) => e?.sonando ?? false),
+      (_, bool suena) {
+        if (suena && _hablando) unawaited(_alternarVoz());
+      },
+    );
     ref.listen<AjustesDeLectura>(
       ajustesDeLecturaProvider,
       (AjustesDeLectura? _, AjustesDeLectura _) =>
@@ -1024,17 +1179,38 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
                     as Map<String, dynamic>?)?['totalProgression']
                 as num?)
             ?.toDouble();
-    final double total = _esTexto
-        ? (delLocator ?? _dondeVoy())
-        : (_apertura == null || _apertura!.indice.isEmpty
-              ? 0
-              : _pagina / _apertura!.indice.length);
+    final double total =
+        delLocator ??
+        (_esTexto ? _dondeVoy() : lugarEnBarra(_pagina, _paginas));
+    final Escenario escenario =
+        ref.watch(escenarioProvider).value ?? const Escenario();
+    final bool narra = _hablando && escenario.visible && _apertura != null;
+    // En una página fija no hay texto que apartar: ahí se la reparte con el libro.
+    final bool enEsquina = narra && escenario.enEsquina && _esTexto;
+    final double ritmo =
+        (ref.watch(preferenciaDeVozProvider).value ?? const PreferenciaDeVoz())
+            .ritmo;
+    final Size cuadro = medidaDelCuadro(MediaQuery.sizeOf(context), escenario);
+    _apartarTexto(enEsquina ? cuadro : null, escenario.esquina);
+    // Con el libro, el narrador se queda una parte de la pantalla y nunca tapa el
+    // texto: arriba en vertical, a un lado si es ancha.
+    final Size pantalla = MediaQuery.sizeOf(context);
+    final EdgeInsets borde = MediaQuery.paddingOf(context);
+    final bool ancha = pantalla.width > pantalla.height;
+    final double suyo = !narra || escenario.completa || enEsquina
+        ? 0
+        : (ancha ? pantalla.width * 0.42 : pantalla.height * 0.38)
+              .roundToDouble();
     return Scaffold(
       backgroundColor: fondo,
       body: Stack(
         children: <Widget>[
           Positioned.fill(
+            top: ancha ? 0 : suyo,
+            left: ancha ? suyo : 0,
             child: SafeArea(
+              top: suyo == 0 || ancha,
+              left: suyo == 0 || !ancha,
               child: _apertura == null
                   ? const Center(child: CircularProgressIndicator())
                   : _esTexto
@@ -1050,10 +1226,51 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
           ),
           if (_apertura != null && _esTexto)
             Positioned(
-              left: 0,
+              left: ancha ? suyo : 0,
               right: 0,
               bottom: 0,
               child: SafeArea(top: false, child: _pie(a, texto)),
+            ),
+          if (_hablando && !narra)
+            Positioned(
+              right: 12,
+              bottom: 36 + borde.bottom,
+              child: _botonDeParar(),
+            ),
+          if (enEsquina)
+            Positioned.fill(
+              child: SafeArea(
+                child: Padding(
+                  // El sitio del texto, sin el pie.
+                  padding: const EdgeInsets.only(bottom: 26),
+                  child: NarradorEnEsquina(
+                    escenario: escenario,
+                    medida: cuadro,
+                    narrador: _narrador(escenario, ritmo, conAjustes: false),
+                    parar: _botonDeParar(),
+                  ),
+                ),
+              ),
+            )
+          else if (narra)
+            Positioned(
+              left: 0,
+              top: 0,
+              right: ancha && !escenario.completa ? null : 0,
+              bottom: ancha || escenario.completa ? 0 : null,
+              width: ancha && !escenario.completa ? suyo : null,
+              height: ancha || escenario.completa ? null : suyo,
+              child: ColoredBox(
+                color: fondo,
+                child: Padding(
+                  // Arriba y al lado la sala llega al borde: es pared y ventana, y
+                  // apartarla dejaba una franja del color de la página.
+                  padding: EdgeInsets.only(
+                    bottom: ancha || escenario.completa ? borde.bottom : 0,
+                  ),
+                  child: _narrador(escenario, ritmo),
+                ),
+              ),
             ),
           if (_controles) ..._barras(c, fondo, texto, total),
           if (_seleccion.isNotEmpty) _barraDeSeleccion(c),
@@ -1109,12 +1326,28 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
       child: Center(
         child: _imagen == null
             ? const CircularProgressIndicator()
-            : Image.file(File(_imagen!), gaplessPlayback: true),
+            : ValueListenableBuilder<(int, List<Rect>)>(
+                valueListenable: _marcada,
+                builder: (_, (int, List<Rect>) m, Widget? pagina) =>
+                    CustomPaint(
+                      foregroundPainter: m.$1 == _pagina && m.$2.isNotEmpty
+                          ? _MarcaDeVoz(
+                              m.$2,
+                              Theme.of(context).colorScheme.primary,
+                            )
+                          : null,
+                      child: pagina,
+                    ),
+                child: Image.file(File(_imagen!), gaplessPlayback: true),
+              ),
       ),
     ),
   );
 
   List<Widget> _barras(NbColors c, Color fondo, Color texto, double total) {
+    final double enBarra =
+        _arrastre ??
+        (_esTexto ? total.clamp(0.0, 1.0) : lugarEnBarra(_pagina, _paginas));
     // Las barras toman los colores de la página, como el marco de un libro:
     // sobre papel crema, una barra gris de la app rompería la lectura.
     final TextStyle estilo = TextStyle(
@@ -1151,17 +1384,28 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
                     ),
                   ),
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     tooltip: tr('Índice'),
                     icon: const Icon(AppIcons.toc),
                     onPressed: _indice,
                   ),
+                  // Un cómic no tiene texto del que sacar nombres.
+                  if (_esTexto || _edicion?.tipo == 'application/pdf')
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: tr('Quién es quién'),
+                      icon: const Icon(AppIcons.people),
+                      onPressed: _quienEsQuien,
+                    ),
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     tooltip: tr('Poner un marcador'),
                     icon: const Icon(AppIcons.bookmark),
                     onPressed: _marcador,
                   ),
                   if (_esTexto)
                     IconButton(
+                      visualDensity: VisualDensity.compact,
                       tooltip: tr('Ajustes del libro'),
                       icon: const Icon(AppIcons.typography),
                       onPressed: _ajustes,
@@ -1170,8 +1414,6 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
                     icon: Icon(AppIcons.more, color: texto),
                     onSelected: (String v) async {
                       switch (v) {
-                        case 'voz':
-                          await _alternarVoz();
                         case 'ajustes-voz':
                           await _ajustarVoz();
                         case 'avance':
@@ -1180,27 +1422,21 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
                           await _irAlPc();
                         case 'seguir-pc':
                           // Pasa el libro al PC en la frase en la que va aquí.
+                          // En una página sin texto no hay frase: se abre
+                          // igual, por donde vaya el PC.
                           final Map<String, dynamic>? l = _locatorActual;
-                          if (l != null && context.mounted) {
-                            await context.push(
-                              '/mando',
-                              extra: (_edicion!.id, l),
-                            );
-                          }
+                          final String id = _edicion!.id;
+                          // En su sitio y no encima: ver `_seguirAqui`.
+                          context.pushReplacement(
+                            '/mando',
+                            extra: l == null ? id : (id, l),
+                          );
                       }
                     },
                     itemBuilder: (BuildContext ctx) => <PopupMenuEntry<String>>[
                       PopupMenuItem<String>(
-                        value: 'voz',
-                        child: Text(
-                          _hablando
-                              ? tr('Parar la lectura')
-                              : tr('Leer en voz alta'),
-                        ),
-                      ),
-                      PopupMenuItem<String>(
                         value: 'ajustes-voz',
-                        child: Text(tr('Voz y velocidad')),
+                        child: Text(tr('Voz y narrador')),
                       ),
                       PopupMenuItem<String>(
                         value: 'avance',
@@ -1210,10 +1446,12 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
                               : tr('Avance automático'),
                         ),
                       ),
-                      PopupMenuItem<String>(
-                        value: 'pc',
-                        child: Text(tr('Ir a donde voy en el PC')),
-                      ),
+                      // Un libro añadido aquí no está en el PC.
+                      if (_edicion?.origen == 'pc')
+                        PopupMenuItem<String>(
+                          value: 'pc',
+                          child: Text(tr('Ir a donde voy en el PC')),
+                        ),
                       if (_edicion?.origen == 'pc' &&
                           ref.read(syncProvider).pc != null)
                         PopupMenuItem<String>(
@@ -1245,25 +1483,51 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
                 child: Row(
                   children: <Widget>[
                     IconButton(
-                      tooltip: tr('Capítulo anterior'),
+                      tooltip: _esTexto
+                          ? tr('Capítulo anterior')
+                          : tr('Diez páginas atrás'),
                       icon: const Icon(AppIcons.prevChapter),
                       onPressed: () => _esTexto
                           ? _cambiarCapitulo(-1)
-                          : _irAPagina(_pagina - 10),
+                          : _irAPagina(paginaAlSaltar(_pagina, -10, _paginas)),
+                    ),
+                    // Lo que más se busca del lector, a un toque y no en un menú.
+                    IconButton.filled(
+                      tooltip: _hablando
+                          ? tr('Parar la lectura')
+                          : tr('Leer en voz alta'),
+                      style: IconButton.styleFrom(
+                        backgroundColor: c.accent,
+                        foregroundColor: c.ink,
+                        fixedSize: const Size.square(48),
+                      ),
+                      icon: Icon(
+                        _hablando ? AppIcons.stopVoice : AppIcons.voice,
+                      ),
+                      onPressed: () => unawaited(_alternarVoz()),
                     ),
                     IconButton(
-                      tooltip: tr('Capítulo siguiente'),
+                      tooltip: _esTexto
+                          ? tr('Capítulo siguiente')
+                          : tr('Diez páginas adelante'),
                       icon: const Icon(AppIcons.nextChapter),
                       onPressed: () => _esTexto
                           ? _cambiarCapitulo(1)
-                          : _irAPagina(_pagina + 10),
+                          : _irAPagina(paginaAlSaltar(_pagina, 10, _paginas)),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Slider(
-                        value: (_arrastre ?? total).clamp(0.0, 1.0),
-                        label: _etiquetaDe(_arrastre ?? total),
-                        divisions: _esTexto ? null : _totalImagenes(),
+                        // Con la tinta de la página: la pista de la app salía
+                        // casi negra sobre papel claro.
+                        inactiveColor: texto.withValues(alpha: 0.22),
+                        value: enBarra,
+                        label: _etiquetaDe(enBarra),
+                        semanticFormatterCallback: (double v) =>
+                            _esTexto ? porcentajeLegible(v) : _etiquetaDe(v),
+                        divisions: _esTexto || _paginas < 2
+                            ? null
+                            : _paginas - 1,
                         onChanged: (double v) => setState(() => _arrastre = v),
                         onChangeEnd: (double v) async {
                           setState(() => _arrastre = null);
@@ -1274,7 +1538,10 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
                     SizedBox(
                       width: 48,
                       child: Text(
-                        porcentajeLegible(_arrastre ?? total),
+                        // En páginas fijas, a dónde se va lo dice la barra.
+                        porcentajeLegible(
+                          _esTexto ? _arrastre ?? total : total,
+                        ),
                         textAlign: TextAlign.end,
                         style: estilo,
                       ),
@@ -1289,10 +1556,7 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
     ];
   }
 
-  int? _totalImagenes() {
-    final int n = _apertura?.indice.length ?? 0;
-    return n > 1 ? n - 1 : null;
-  }
+  int get _paginas => _apertura?.indice.length ?? 0;
 
   /// Por dónde va la lectura en la escala del texto (la del Locator): es la
   /// pista que desempata una cita que se repite. En escala de capítulos, una
@@ -1352,22 +1616,22 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
     return (i, largo <= 0 ? 0 : ((v - _inicios[i]) / largo).clamp(0.0, 1.0));
   }
 
-  /// Lo que se ve al arrastrar la barra: el capítulo al que se llegaría.
+  /// Lo que se ve al arrastrar la barra: el capítulo o la página a la que se llegaría.
   String _etiquetaDe(double v) {
-    if (!_esTexto || _lomo.isEmpty) {
-      return '${(v * 100).round()} %';
+    if (!_esTexto) {
+      return tr('Página {n}', <String, Object?>{
+        'n': paginaEnBarra(v, _paginas),
+      });
     }
-    return _titulos[_lomo[_capituloDe(v).$1]] ?? '${(v * 100).round()} %';
+    return (_lomo.isEmpty ? null : _titulos[_lomo[_capituloDe(v).$1]]) ??
+        porcentajeLegible(v);
   }
 
   /// Salta a un punto del libro: el capítulo que le toca y, dentro, la parte
   /// proporcional.
   Future<void> _saltarA(double v) async {
     if (!_esTexto) {
-      final int n = _apertura?.indice.length ?? 0;
-      if (n > 0) {
-        await _irAPagina((v * (n - 1)).round());
-      }
+      if (_paginas > 0) await _irAPagina(paginaEnBarra(v, _paginas));
       return;
     }
     if (_lomo.isEmpty) {
@@ -1378,6 +1642,29 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
   }
 
   /// El pie mientras se lee: dónde se está, sin tapar el texto.
+  /// A la vista mientras suena la voz: no hay que buscarlo en un menú.
+  Widget _narrador(Escenario e, double ritmo, {bool conAjustes = true}) =>
+      ValueListenableBuilder<(String, double?)>(
+        valueListenable: _dicho,
+        builder: (_, (String, double?) d, _) => NarradorEnPantalla(
+          escenario: e,
+          sonando: true,
+          frase: d.$1,
+          avance: d.$2,
+          velocidad: ritmo * 2,
+          portada: _edicion?.rutaPortada,
+          conAjustes: conAjustes,
+          alTocar: () => setState(() => _controles = !_controles),
+          encima: _botonDeParar(),
+        ),
+      );
+
+  Widget _botonDeParar() => IconButton.filledTonal(
+    tooltip: tr('Parar la lectura'),
+    icon: const Icon(AppIcons.stopVoice, size: 22),
+    onPressed: () => unawaited(_alternarVoz()),
+  );
+
   Widget _pie(AjustesDeLectura a, Color texto) {
     final String titulo = _lomo.isEmpty ? '' : _titulos[_lomo[_capitulo]] ?? '';
     final String donde = a.paginado && _paginasCap > 1
@@ -1385,7 +1672,7 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
             'p': _paginaCap + 1,
             'n': _paginasCap,
           })
-        : '${(_progresoCapitulo * 100).round()} %';
+        : porcentajeLegible(_progresoCapitulo);
     final TextStyle s = TextStyle(
       fontFamily: NbFonts.ui,
       fontSize: 11.5,
@@ -1422,7 +1709,7 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
       child: Material(
         color: c.bg3,
         elevation: 6,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(context.estilo.radioTarjeta),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: Row(
@@ -1439,6 +1726,7 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
                 tr('Subrayar'),
                 () => _anotar('underline'),
               ),
+              _accion(AppIcons.cards, tr('Tarjeta'), _hacerTarjeta),
               _accion(AppIcons.copy, tr('Copiar'), () async {
                 await Clipboard.setData(ClipboardData(text: _seleccion));
                 _avisar(tr('Copiado.'));
@@ -1450,15 +1738,25 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
     ),
   );
 
-  Widget _accion(IconData icono, String texto, VoidCallback f) => TextButton(
-    onPressed: f,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Icon(icono, size: 22),
-        const SizedBox(height: 2),
-        Text(texto, style: const TextStyle(fontSize: 11)),
-      ],
+  Widget _accion(IconData icono, String texto, VoidCallback f) => Expanded(
+    child: TextButton(
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+      ),
+      onPressed: f,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(icono, size: 22),
+          const SizedBox(height: 2),
+          Text(
+            texto,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -1472,33 +1770,44 @@ String mensajeDelMotor(String codigo) => switch (codigo) {
   _ => tr('No se pudo abrir el libro.'),
 };
 
-Iterable<String> fragmentosDeVoz(String texto) sync* {
-  final RegExp oracion = RegExp(r'[.!?…]\s|\n');
-  final RegExp espacio = RegExp(r'\s');
-  String resto = texto.trim();
-  while (resto.length > 3900) {
-    final String ventana = resto.substring(0, 3900);
-    final Match? frase = oracion.allMatches(ventana).lastOrNull;
-    int corte = frase != null && frase.end >= 1950
-        ? frase.end
-        : espacio.allMatches(ventana).lastOrNull?.end ?? 3900;
-    if (resto.codeUnitAt(corte - 1) >= 0xD800 &&
-        resto.codeUnitAt(corte - 1) <= 0xDBFF) {
-      corte--;
-    }
-    yield resto.substring(0, corte).trimRight();
-    resto = resto.substring(corte).trimLeft();
-  }
-  if (resto.isNotEmpty) yield resto;
-}
-
 String tituloDelMotor(String titulo) {
   final RegExpMatch? respaldo = RegExp(
     r'^(Página|Sección) (\d+)$',
   ).firstMatch(titulo);
-  if (respaldo == null) return titulo;
+  if (respaldo == null) return tituloDeCapitulo(titulo);
   final args = <String, Object?>{'n': respaldo.group(2)};
   return respaldo.group(1) == 'Página'
       ? tr('Página {n}', args)
       : tr('Sección {n}', args);
+}
+
+/// La frase que suena, sobre una página pintada. Con la misma tinta que en el texto.
+class _MarcaDeVoz extends CustomPainter {
+  const _MarcaDeVoz(this.cajas, this.color);
+
+  final List<Rect> cajas;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint tinta = Paint()..color = color.withValues(alpha: 0.26);
+    for (final Rect r in cajas) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(
+            r.left * size.width - 2,
+            r.top * size.height,
+            r.right * size.width + 2,
+            r.bottom * size.height,
+          ),
+          const Radius.circular(3),
+        ),
+        tinta,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MarcaDeVoz otra) =>
+      otra.cajas != cajas || otra.color != color;
 }

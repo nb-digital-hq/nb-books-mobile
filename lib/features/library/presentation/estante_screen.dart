@@ -7,6 +7,7 @@ import '../../../shared/theme/nb_colors.dart';
 import '../../../shared/theme/nb_theme.dart';
 import '../../../shared/util/responsive.dart';
 import '../../../shared/widgets/sub_header.dart';
+import '../../profile/perfil.dart' show kTerminado;
 import '../application/estantes.dart';
 import '../application/fotos_de_autores.dart';
 import 'libro_widgets.dart';
@@ -36,7 +37,7 @@ class EstanteScreen extends ConsumerWidget {
     final List<Edicion> libros = g?.libros ?? const <Edicion>[];
     final Map<String, (double, String)> avance = ref.watch(avanceProvider);
     final int leidos = libros
-        .where((Edicion e) => (avance[e.id]?.$1 ?? 0) >= 0.98)
+        .where((Edicion e) => (avance[e.id]?.$1 ?? 0) >= kTerminado)
         .length;
     final FotoDeAutor? foto = estante == Estante.autor
         ? ref.watch(fotoDeAutorProvider(g?.nombre ?? clave))

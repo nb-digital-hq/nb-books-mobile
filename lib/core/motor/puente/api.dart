@@ -4,11 +4,10 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import 'frb_generated.dart';
-
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `documento`, `invalido`, `json`, `leer`, `motor`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Apertura`, `EntradaRepaso`, `Metadatos`, `Motor`, `SalidaRepaso`
+// These functions are ignored because they are not marked as `pub`: `ajustes`, `documento`, `invalido`, `json`, `leer`, `legibles`, `motor`, `recorrido`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Apertura`, `EntradaRepaso`, `EntradaRetos`, `Metadatos`, `Motor`, `NombreCorregido`, `SalidaRepaso`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `from`
 
 /// Prepara el motor con la carpeta donde guardar lo que pinta (páginas de PDF y
@@ -44,14 +43,19 @@ Future<String> locatorEn({required BigInt id, required String posicion}) =>
 
 /// El Locator de una cita: es como se ancla una selección y como se apunta
 /// dónde se quedó la lectura, igual que en el PC.
+///
+/// `antes` es lo que va justo delante de una selección, para que una palabra que se
+/// repite en la página se ancle donde se seleccionó.
 Future<String> locatorDeCita({
   required BigInt id,
   required String cita,
   double? pista,
+  String? antes,
 }) => MotorNativo.instance.api.crateApiLocatorDeCita(
   id: id,
   cita: cita,
   pista: pista,
+  antes: antes,
 );
 
 /// El texto a partir de un Locator, para la voz y para citar.
@@ -98,6 +102,69 @@ Future<String> huella({required String ruta}) =>
 /// resultado sin elegir a nadie (ADR-002).
 Future<String> reproducirRepasos({required String entrada}) =>
     MotorNativo.instance.api.crateApiReproducirRepasos(entrada: entrada);
+
+/// Quién sale en el libro, por dónde y con quién: hasta `hasta` (de 0 a 1), o en
+/// todo él si es nulo. `corregido` es la lista de correcciones de la edición.
+Future<String> quienEsQuien({
+  required BigInt id,
+  double? hasta,
+  required String corregido,
+}) => MotorNativo.instance.api.crateApiQuienEsQuien(
+  id: id,
+  hasta: hasta,
+  corregido: corregido,
+);
+
+/// Los pasajes donde sale un nombre, o donde coincide con otro.
+Future<String> pasajesDe({
+  required BigInt id,
+  required String nombre,
+  String? otro,
+  double? hasta,
+  required String corregido,
+}) => MotorNativo.instance.api.crateApiPasajesDe(
+  id: id,
+  nombre: nombre,
+  otro: otro,
+  hasta: hasta,
+  corregido: corregido,
+);
+
+/// Aplica una corrección a la lista de una edición y devuelve la nueva. Es la misma
+/// función que usa el PC, así que al sincronizar los dos llegan a lo mismo.
+Future<String> corregirNombre({
+  required String corregido,
+  required String nombre,
+  required String cambio,
+}) => MotorNativo.instance.api.crateApiCorregirNombre(
+  corregido: corregido,
+  nombre: nombre,
+  cambio: cambio,
+);
+
+/// Lo más lejos que se ha leído tras pasar de `desde` a `hasta`, para no contar de
+/// un libro lo que todavía no se ha leído.
+double avanzar({
+  required double alcance,
+  required double desde,
+  required double hasta,
+}) => MotorNativo.instance.api.crateApiAvanzar(
+  alcance: alcance,
+  desde: desde,
+  hasta: hasta,
+);
+
+/// Una tanda de retos con lo que la persona marcó y consultó. Los compone el mismo
+/// código que en el PC; aquí solo se le da con qué.
+Future<String> componerRetos({
+  required String entrada,
+  required int semilla,
+  required int limite,
+}) => MotorNativo.instance.api.crateApiComponerRetos(
+  entrada: entrada,
+  semilla: semilla,
+  limite: limite,
+);
 
 /// La versión del Locator que escribe este motor. Si no coincide con la del PC,
 /// el teléfono no sincroniza posiciones.

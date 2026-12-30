@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/nb_colors.dart';
+import '../theme/nb_estilo.dart';
 import '../theme/nb_theme.dart';
 import '../theme/nb_tokens.dart';
 import 'app_icons.dart';
@@ -18,6 +19,7 @@ class NavDestinationData {
 List<NavDestinationData> get kNavDestinations => <NavDestinationData>[
   NavDestinationData(tr('Inicio'), AppIcons.home),
   NavDestinationData(tr('Biblioteca'), AppIcons.library),
+  NavDestinationData(tr('Audiolibros'), AppIcons.audiobooks),
   NavDestinationData(tr('Buscar'), AppIcons.search),
   NavDestinationData(tr('Estudio'), AppIcons.study),
 ];
@@ -33,10 +35,14 @@ class BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final NbColors c = context.nb;
+    final NbEstilo e = context.estilo;
     return Container(
       decoration: BoxDecoration(
-        color: c.bg,
-        border: Border(top: BorderSide(color: c.line)),
+        // En Nítido el fondo es continuo: la barra no se separa con una línea.
+        color: e.fondoAmbiente ? Colors.transparent : c.bg,
+        border: e.fondoAmbiente
+            ? null
+            : Border(top: BorderSide(color: e.papel ? c.line2 : c.line)),
       ),
       child: SafeArea(
         top: false,
@@ -79,27 +85,66 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final NbColors c = context.nb;
-    final Color color = active ? c.accent : c.text3;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(data.icon, size: 23, color: color),
-            const SizedBox(height: 4),
-            Text(
-              data.label,
-              style: TextStyle(
-                fontFamily: NbFonts.ui,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: color,
+    final NbEstilo e = context.estilo;
+    final bool solido = active && e.indicadorNav == NbIndicadorNav.solido;
+    final Color colorIcono = solido ? c.ink : (active ? c.accent : c.text3);
+    final Color colorTexto = active ? c.accent : c.text3;
+    final Duration t = NbMotion.of(context, NbMotion.quick);
+    final Color fondoIcono = !active || e.indicadorNav == NbIndicadorNav.barra
+        ? Colors.transparent
+        : (solido ? c.accent : c.soft);
+    return Semantics(
+      selected: active,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(e.radioControl),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              // Indicador direccional de Nítido: barra corta de acento arriba.
+              AnimatedContainer(
+                duration: t,
+                curve: NbMotion.ease,
+                height: 3,
+                width: active && e.indicadorNav == NbIndicadorNav.barra
+                    ? 20
+                    : 0,
+                margin: const EdgeInsets.only(bottom: 3),
+                decoration: BoxDecoration(
+                  color: c.accent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
-          ],
+              AnimatedContainer(
+                duration: t,
+                curve: NbMotion.ease,
+                width: 52,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: fondoIcono,
+                  borderRadius: BorderRadius.circular(
+                    e.indicadorNav == NbIndicadorNav.solido ? 10 : 999,
+                  ),
+                ),
+                child: Icon(data.icon, size: 23, color: colorIcono),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                data.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: NbFonts.ui,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: colorTexto,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/theme/nb_colors.dart';
+import '../../../shared/theme/nb_estilo.dart';
 import '../../../shared/theme/nb_theme.dart';
 import '../../../shared/widgets/sub_header.dart';
 import '../application/update_controller.dart';
@@ -90,11 +91,7 @@ class AcercaScreen extends ConsumerWidget {
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 18),
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: c.bg2,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: c.line),
-                ),
+                decoration: context.estilo.tarjeta(c),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[

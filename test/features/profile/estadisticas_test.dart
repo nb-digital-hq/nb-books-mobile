@@ -17,6 +17,7 @@ void main() {
     titulo: 'Libro',
     tipo: 'epub',
     anadidaEn: '',
+    nombres: '[]',
     autores: '[]',
     materias: '[]',
     bytes: 0,

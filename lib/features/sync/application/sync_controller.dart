@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nsd/nsd.dart' show Service;
 
+import '../../audiobooks/escucha.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/network/nb_api_client.dart';
@@ -245,6 +246,15 @@ class SyncController extends Notifier<EstadoSync> {
     return nuevo;
   }
 
+  /// La lista de audiolibros. Si falla se queda la de antes: no estropea lo demás.
+  Future<void> _audiolibros(PairedPc pc) async {
+    try {
+      await ref.read(audiolibrosRepositoryProvider).actualizar(pc);
+    } catch (_) {
+      // Se vuelve a pedir en la siguiente sincronización.
+    }
+  }
+
   /// Sube lo pendiente y baja lo nuevo. Si ya hay una en marcha, se repite al
   /// acabar en lugar de solaparse.
   Future<void> sincronizar() async {
@@ -272,6 +282,7 @@ class SyncController extends Notifier<EstadoSync> {
       final ResultadoDeSync r = await _sync.sync(pc);
       state = EstadoSync(pc: pc, enlace: Enlace.conectado, ultimo: r);
       unawaited(_sync.portadasQueFaltan(pc));
+      unawaited(_audiolibros(pc));
       // Con la biblioteca al día, las fotos de los autores nuevos (si la
       // persona las pidió; si no, no sale nada).
       unawaited(ref.read(fotosDeAutoresProvider.notifier).completar());

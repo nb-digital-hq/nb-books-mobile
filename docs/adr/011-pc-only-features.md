@@ -17,8 +17,11 @@ catálogos en línea. Un teléfono necesita lo justo para leer bien, anotar y re
 | Trazos a mano sobre la página | No: se dibujan en el PC con lápiz o ratón. El teléfono los recibe y los conserva para no perderlos al sincronizar, pero no los pinta ni los crea |
 | Progreso, notas, vocabulario y repaso espaciado | Sí |
 | Lectura en voz alta con las voces del sistema | Sí |
-| Diccionarios StarDict y audio preparado por el PC | No: el diccionario y la voz preparada se usan en el PC |
+| Escuchar los audiolibros preparados en el PC | Sí, descargándolos: el teléfono no los prepara |
+| Diccionarios StarDict | No: se usan en el PC |
 | Búsqueda de texto completo en la biblioteca, por fragmentos y por significado | En directo, con el PC conectado |
+| Escribir tarjetas propias y practicar con retos | Sí |
+| «Quién es quién» y «Tu año de lectura» | Sí |
 | Generar tarjetas, preguntas y resúmenes | No se generan en el teléfono: se generan en el PC y llegan sincronizadas para repasarlas |
 | Vista dividida, tableros, estadísticas detalladas | No: necesitan pantalla grande |
 | Edición de metadatos, duplicados, importación de Calibre, raíces de biblioteca | No: la gestión de la biblioteca es del PC |

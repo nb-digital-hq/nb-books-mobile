@@ -11,9 +11,11 @@ import '../../core/i18n/i18n.dart';
 import '../../core/security/secure_store.dart';
 import '../../data/db/database.dart';
 import '../../shared/theme/nb_colors.dart';
+import '../../shared/theme/nb_estilo.dart';
 import '../../shared/theme/nb_theme.dart';
 import '../../shared/widgets/app_icons.dart';
 import '../../shared/widgets/chip_pill.dart';
+import '../../shared/widgets/fila_horizontal.dart';
 import '../../shared/widgets/section_head.dart';
 import '../library/application/biblioteca.dart';
 import '../library/application/estantes.dart';
@@ -194,28 +196,21 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
       bool ver(_Tipo t) => _tipo == _Tipo.todo || _tipo == t;
 
       cuerpo.add(
-        SizedBox(
-          height: 46,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
-            children: <Widget>[
-              for (final (_Tipo t, String n) in <(_Tipo, String)>[
-                (_Tipo.todo, tr('Todo')),
-                (_Tipo.libros, tr('Libros')),
-                (_Tipo.estanterias, tr('Estanterías')),
-                (_Tipo.texto, tr('Dentro de los libros')),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChipPill(
-                    label: n,
-                    active: t == _tipo,
-                    onTap: () => setState(() => _tipo = t),
-                  ),
-                ),
-            ],
-          ),
+        FilaHorizontal(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
+          children: <Widget>[
+            for (final (_Tipo t, String n) in <(_Tipo, String)>[
+              (_Tipo.todo, tr('Todo')),
+              (_Tipo.libros, tr('Libros')),
+              (_Tipo.estanterias, tr('Estanterías')),
+              (_Tipo.texto, tr('Dentro de los libros')),
+            ])
+              ChipPill(
+                label: n,
+                active: t == _tipo,
+                onTap: () => setState(() => _tipo = t),
+              ),
+          ],
         ),
       );
       if (ver(_Tipo.libros) && enLibros.isNotEmpty) {
@@ -311,16 +306,6 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
             decoration: InputDecoration(
               prefixIcon: const Icon(AppIcons.search),
               hintText: tr('Título, autor, serie o una frase'),
-              filled: true,
-              fillColor: c.bg2,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: c.line),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: c.line),
-              ),
               suffixIcon: _buscando
                   ? const Padding(
                       padding: EdgeInsets.all(12),
@@ -395,15 +380,11 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
           child: SectionHead(title: tr('Autores de tu biblioteca')),
         ),
-        SizedBox(
-          height: 128,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            itemCount: autores.length.clamp(0, 20),
-            separatorBuilder: (_, _) => const SizedBox(width: 14),
-            itemBuilder: (BuildContext ctx, int i) => _Autor(grupo: autores[i]),
-          ),
+        FilaHorizontal(
+          separacion: 14,
+          children: <Widget>[
+            for (final Grupo g in autores.take(20)) _Autor(grupo: g),
+          ],
         ),
       ],
       if (materias.isNotEmpty) ...<Widget>[
@@ -462,7 +443,7 @@ class _Autor extends ConsumerWidget {
     final FotoDeAutor? foto = ref.watch(fotoDeAutorProvider(grupo.nombre));
     final String inicial = grupo.nombre.characters.first.toUpperCase();
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(context.estilo.radioControl),
       onTap: () => context.push(
         '/estante/${Estante.autor.name}/${Uri.encodeComponent(grupo.clave)}',
       ),

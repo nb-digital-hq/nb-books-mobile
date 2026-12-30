@@ -105,3 +105,15 @@ double? progresionDe(String locator) {
     return null;
   }
 }
+
+/// Cuánto lleva leído una posición, de 0 a 1.
+double progresionDePosicion(Posicion p) =>
+    p.progresion ?? progresionDe(p.locator) ?? 0;
+
+/// Si la posición [otra] va más adelante que [esta]. Medio punto de margen: dos
+/// pantallas de distinto tamaño no cortan la página en el mismo sitio, y ofrecer
+/// un salto de un párrafo solo estorba.
+bool vaMasAdelante(Posicion otra, Posicion? esta) =>
+    progresionDePosicion(otra) -
+        (esta == null ? 0 : progresionDePosicion(esta)) >
+    0.005;

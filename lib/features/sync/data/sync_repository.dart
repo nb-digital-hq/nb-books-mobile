@@ -304,32 +304,73 @@ class SyncRepository {
   }
 
   Future<(int, int, bool)> _subir(PairedPc pc) async {
+    // Lo del teléfono nunca sube: ni el libro ni lo que cuelga de él. Se aparta
+    // en la consulta y no después: una tanda entera de cosas suyas dejaría sin
+    // sitio, para siempre, a las que sí tienen que subir.
+    final JoinedSelectStatement<HasResultSet, dynamic> deTelefono =
+        db.selectOnly(db.ediciones)
+          ..addColumns(<Expression<Object>>[db.ediciones.id])
+          ..where(db.ediciones.origen.equals('telefono'));
+    Expression<bool> sube(Expression<String> edicion) =>
+        edicion.isNotInQuery(deTelefono);
+
     final List<Anotacion> anotaciones =
         await (db.select(db.anotaciones)
-              ..where((Anotaciones a) => a.pendiente.equals(true))
+              ..where(
+                (Anotaciones a) => a.pendiente.equals(true) & sube(a.edicion),
+              )
               ..limit(_porTanda))
             .get();
     final List<Posicion> posiciones =
         await (db.select(db.posiciones)
               ..where(
                 (Posiciones p) =>
-                    p.pendiente.equals(true) & p.dispositivo.equals('telefono'),
+                    p.pendiente.equals(true) &
+                    p.dispositivo.equals('telefono') &
+                    sube(p.edicion),
               )
               ..limit(_porTanda))
             .get();
     final List<Sesion> sesiones =
         await (db.select(db.sesiones)
-              ..where((Sesiones s) => s.pendiente.equals(true))
+              ..where(
+                (Sesiones s) => s.pendiente.equals(true) & sube(s.edicion),
+              )
               ..limit(_porTanda))
             .get();
     final List<Palabra> palabras =
         await (db.select(db.vocabulario)
-              ..where((Vocabulario v) => v.pendiente.equals(true))
+              ..where(
+                (Vocabulario v) => v.pendiente.equals(true) & sube(v.edicion),
+              )
               ..limit(_porTanda))
             .get();
+    final List<Tarjeta> tarjetas =
+        await (db.select(db.tarjetas)
+              ..where(
+                (Tarjetas t) =>
+                    t.pendiente.equals(true) &
+                    t.clase.equals('propia') &
+                    sube(t.edicion),
+              )
+              ..limit(_porTanda))
+            .get();
+    // Un repaso de una tarjeta que aún no ha subido espera a que suba.
+    final JoinedSelectStatement<HasResultSet, dynamic> porSubir =
+        db.selectOnly(db.tarjetas)
+          ..addColumns(<Expression<Object>>[db.tarjetas.id])
+          ..where(
+            db.tarjetas.pendiente.equals(true) &
+                db.tarjetas.id.isNotIn(
+                  tarjetas.map((Tarjeta t) => t.id).toList(),
+                ),
+          );
     final List<Repaso> repasos =
         await (db.select(db.repasos)
-              ..where((Repasos r) => r.pendiente.equals(true))
+              ..where(
+                (Repasos r) =>
+                    r.pendiente.equals(true) & r.tarjeta.isNotInQuery(porSubir),
+              )
               ..limit(_porTanda))
             .get();
     final List<Nota> notas =
@@ -337,21 +378,23 @@ class SyncRepository {
               ..where((Notas n) => n.pendiente.equals(true))
               ..limit(_porTanda))
             .get();
+    final List<CambioDeNombre> nombres =
+        await (db.select(db.cambiosDeNombres)
+              ..orderBy(<OrderClauseGenerator<CambiosDeNombres>>[
+                (CambiosDeNombres n) => OrderingTerm.asc(n.orden),
+              ])
+              ..limit(_porTanda))
+            .get();
 
-    // Lo del teléfono nunca sube: ni el libro ni lo que cuelga de él.
-    final Set<String> deTelefono = <String>{
-      for (final Edicion e in await (db.select(
-        db.ediciones,
-      )..where((Ediciones e) => e.origen.equals('telefono'))).get())
-        e.id,
-    };
-    bool sube(String edicion) => !deTelefono.contains(edicion);
+    final List<Audiolibro> escuchas =
+        await (db.select(db.audiolibros)
+              ..where((Audiolibros a) => a.pendiente.equals(true))
+              ..limit(_porTanda))
+            .get();
 
     final Map<String, dynamic> envio = <String, dynamic>{
       'anotaciones': <Map<String, dynamic>>[
-        for (final Anotacion a in anotaciones.where(
-          (Anotacion a) => sube(a.edicion),
-        ))
+        for (final Anotacion a in anotaciones)
           <String, dynamic>{
             'id': a.id,
             'edicion': a.edicion,
@@ -365,9 +408,7 @@ class SyncRepository {
           },
       ],
       'posiciones': <Map<String, dynamic>>[
-        for (final Posicion p in posiciones.where(
-          (Posicion p) => sube(p.edicion),
-        ))
+        for (final Posicion p in posiciones)
           <String, dynamic>{
             'edicion': p.edicion,
             'locator': jsonDecode(p.locator),
@@ -375,7 +416,7 @@ class SyncRepository {
           },
       ],
       'sesiones': <Map<String, dynamic>>[
-        for (final Sesion s in sesiones.where((Sesion s) => sube(s.edicion)))
+        for (final Sesion s in sesiones)
           <String, dynamic>{
             'id': s.id,
             'edicion': s.edicion,
@@ -386,7 +427,7 @@ class SyncRepository {
           },
       ],
       'vocabulario': <Map<String, dynamic>>[
-        for (final Palabra v in palabras.where((Palabra v) => sube(v.edicion)))
+        for (final Palabra v in palabras)
           <String, dynamic>{
             'id': v.id,
             'edicion': v.edicion,
@@ -397,6 +438,18 @@ class SyncRepository {
             'creada_en': v.creadaEn,
           },
       ],
+      'tarjetas': <Map<String, dynamic>>[
+        for (final Tarjeta t in tarjetas) _tarjetaParaElPc(t),
+      ],
+      'nombres': <Map<String, dynamic>>[
+        for (final CambioDeNombre n in nombres)
+          <String, dynamic>{
+            'id': n.id,
+            'edicion': n.edicion,
+            'nombre': n.nombre,
+            'cambio': jsonDecode(n.cambio),
+          },
+      ],
       'repasos': <Map<String, dynamic>>[
         for (final Repaso r in repasos)
           <String, dynamic>{
@@ -404,6 +457,14 @@ class SyncRepository {
             'tarjeta': r.tarjeta,
             'calificacion': r.calificacion,
             'repasado_en': r.repasadoEn,
+          },
+      ],
+      'escuchas': <Map<String, dynamic>>[
+        for (final Audiolibro a in escuchas)
+          <String, dynamic>{
+            'id': a.id,
+            'posicion_ms': a.posicionMs,
+            'actualizado_en': a.escuchadoEn,
           },
       ],
       'notas': <Map<String, dynamic>>[
@@ -425,8 +486,11 @@ class SyncRepository {
       posiciones.length,
       sesiones.length,
       palabras.length,
+      tarjetas.length,
       repasos.length,
       notas.length,
+      nombres.length,
+      escuchas.length,
     ].any((int n) => n == _porTanda);
     if (total == 0) {
       return (0, 0, false);
@@ -455,9 +519,7 @@ class SyncRepository {
           ))
           .write(const AnotacionesCompanion(pendiente: Value<bool>(false)));
       for (final Posicion enviada in posiciones) {
-        if (!sube(enviada.edicion) || rechazados.contains(enviada.edicion)) {
-          continue;
-        }
+        if (rechazados.contains(enviada.edicion)) continue;
         await (db.update(db.posiciones)..where(
               (Posiciones p) =>
                   p.edicion.equals(enviada.edicion) &
@@ -482,6 +544,41 @@ class SyncRepository {
                 x.pendiente.equals(true) & confirmado(x.id, 'repasos'),
           ))
           .write(const RepasosCompanion(pendiente: Value<bool>(false)));
+      for (final Tarjeta enviada in tarjetas) {
+        if (rechazados.contains(enviada.id)) continue;
+        if (enviada.borrada) {
+          await (db.delete(
+            db.tarjetas,
+          )..where((Tarjetas t) => t.id.equals(enviada.id))).go();
+          await (db.delete(
+            db.repasos,
+          )..where((Repasos x) => x.tarjeta.equals(enviada.id))).go();
+          continue;
+        }
+        // Si se corrigió o se quitó mientras subía, sigue pendiente.
+        await (db.update(db.tarjetas)..where(
+              (Tarjetas t) =>
+                  t.id.equals(enviada.id) &
+                  t.borrada.equals(false) &
+                  t.editadaEn.equalsNullable(enviada.editadaEn),
+            ))
+            .write(const TarjetasCompanion(pendiente: Value<bool>(false)));
+      }
+      // Una corrección que el PC rechaza no va a valer nunca: tampoco se repite.
+      await (db.delete(db.cambiosDeNombres)..where(
+            (CambiosDeNombres n) =>
+                n.orden.isIn(nombres.map((CambioDeNombre n) => n.orden)),
+          ))
+          .go();
+      // Rechazada, la preparación ya no existe en el PC: tampoco se repite.
+      for (final Audiolibro enviado in escuchas) {
+        await (db.update(db.audiolibros)..where(
+              (Audiolibros a) =>
+                  a.id.equals(enviado.id) &
+                  a.escuchadoEn.equalsNullable(enviado.escuchadoEn),
+            ))
+            .write(const AudiolibrosCompanion(pendiente: Value<bool>(false)));
+      }
       final Set<String> notasCopiadas = <String>{
         for (final dynamic par
             in res['notas_copiadas'] as List<dynamic>? ?? <dynamic>[])
@@ -506,6 +603,24 @@ class SyncRepository {
       }
     });
     return (total - rechazados.length, rechazados.length, quedan);
+  }
+
+  Map<String, dynamic> _tarjetaParaElPc(Tarjeta t) {
+    final Map<String, dynamic>? opciones = t.opciones == null
+        ? null
+        : jsonDecode(t.opciones!) as Map<String, dynamic>;
+    return <String, dynamic>{
+      'id': t.id,
+      'edicion': t.edicion,
+      'anverso': t.anverso,
+      'reverso': t.reverso,
+      'opciones': opciones?['options'],
+      'correcta': opciones?['correct'],
+      'locator': t.locator == null ? null : jsonDecode(t.locator!),
+      'creada_en': t.creadaEn,
+      'editada_en': t.editadaEn,
+      'borrada': t.borrada,
+    };
   }
 
   Future<int> _bajar(PairedPc pc) async {
@@ -553,6 +668,14 @@ class SyncRepository {
         final Map<String, dynamic>? archivo =
             d['archivo'] as Map<String, dynamic>?;
         final Edicion? previa = await db.edicion(clave);
+        // Con una corrección propia sin subir vale la de aquí: el PC todavía no
+        // la conoce, y al subir vuelve la ficha con ella dentro.
+        final bool corregida =
+            await (db.select(db.cambiosDeNombres)
+                  ..where((CambiosDeNombres n) => n.edicion.equals(clave))
+                  ..limit(1))
+                .getSingleOrNull() !=
+            null;
         await db
             .into(db.ediciones)
             .insertOnConflictUpdate(
@@ -583,6 +706,12 @@ class SyncRepository {
                 ),
                 rutaPortada: Value<String?>(previa?.rutaPortada),
                 anadidaEn: previa?.anadidaEn ?? ahoraIso(),
+                nombres: Value<String>(
+                  corregida && previa != null
+                      ? previa.nombres
+                      : jsonEncode(d['nombres'] ?? <dynamic>[]),
+                ),
+                largo: Value<int?>((d['largo'] as num?)?.toInt()),
               ),
             );
         if (previa != null &&
@@ -703,6 +832,14 @@ class SyncRepository {
           )..where((Tarjetas x) => x.id.equals(clave))).go();
           return;
         }
+        // Una propia corregida o quitada aquí no se pisa: subirá, y gana la
+        // última edición.
+        final Tarjeta? aqui = await (db.select(
+          db.tarjetas,
+        )..where((Tarjetas t) => t.id.equals(clave))).getSingleOrNull();
+        if (aqui != null && aqui.pendiente) {
+          return;
+        }
         final Map<String, dynamic> base = d['base'] as Map<String, dynamic>;
         await db
             .into(db.tarjetas)
@@ -716,6 +853,10 @@ class SyncRepository {
                 opciones: Value<String?>(j(d['opciones'])),
                 base: jsonEncode(base),
                 venceEn: base['vence_en'] as String? ?? ahoraIso(),
+                clase: Value<String>(d['clase'] as String? ?? 'generada'),
+                locator: Value<String?>(j(d['locator'])),
+                creadaEn: Value<String?>(d['creada_en'] as String?),
+                editadaEn: Value<String?>(d['editada_en'] as String?),
               ),
             );
         tarjetas.add(clave);
@@ -770,32 +911,7 @@ class SyncRepository {
     }
     _borrarArchivo(e?.ruta);
     _borrarArchivo(e?.rutaPortada);
-    await db.transaction(() async {
-      final tarjetas = db.selectOnly(db.tarjetas)
-        ..addColumns(<Expression<Object>>[db.tarjetas.id])
-        ..where(db.tarjetas.edicion.equals(id));
-      await (db.delete(
-        db.repasos,
-      )..where((Repasos r) => r.tarjeta.isInQuery(tarjetas))).go();
-      await (db.delete(
-        db.posiciones,
-      )..where((Posiciones x) => x.edicion.equals(id))).go();
-      await (db.delete(
-        db.anotaciones,
-      )..where((Anotaciones x) => x.edicion.equals(id))).go();
-      await (db.delete(
-        db.sesiones,
-      )..where((Sesiones x) => x.edicion.equals(id))).go();
-      await (db.delete(
-        db.vocabulario,
-      )..where((Vocabulario x) => x.edicion.equals(id))).go();
-      await (db.delete(
-        db.tarjetas,
-      )..where((Tarjetas x) => x.edicion.equals(id))).go();
-      await (db.delete(
-        db.ediciones,
-      )..where((Ediciones x) => x.id.equals(id))).go();
-    });
+    await db.olvidarEdicion(id);
   }
 
   void _borrarArchivo(String? ruta) {

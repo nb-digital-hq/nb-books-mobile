@@ -39,13 +39,15 @@ sin telemetría. Forma parte de la suite comunitaria de NB Digital, con licencia
 | **Inicio** | Seguir leyendo, tu semana y tu racha de lectura, el repaso de hoy, el siguiente libro de una serie, más del autor que lees, materias y colecciones |
 | **Dos bibliotecas** | Lo que eliges del PC (colecciones, autores, series, materias o libros sueltos) y libros guardados solo en el teléfono, por libro, autor, serie, colección o materia, con filtros |
 | **Lectura** | EPUB, PDF y CBZ con el motor de NB Books; paginado o continuo, letra, interlineado y márgenes, índice |
+| **Audiolibros** | Descarga los audiolibros preparados en el PC y escúchalos donde quieras, con el texto iluminándose al sonar, capítulos, velocidad, temporizador de sueño y controles en la pantalla de bloqueo; sigue donde lo dejaste en el PC |
+| **Voz y narrador** | Las voces del teléfono iluminan la frase que leen, y un narrador en pixel art puede compartir la pantalla con el texto |
 | **Anotaciones** | Resaltado, subrayado, notas y marcadores anclados con el mismo Locator que el escritorio |
 | **Sin conexión** | Descargas reanudables y comprobadas por su huella; lectura sin descargar desde una caché que se recorta sola |
 | **Estudio** | Anotaciones, notas enlazadas, vocabulario y repaso espaciado que llega al mismo estado en los dos lados |
 | **Búsqueda** | Por título en el teléfono; dentro de toda la biblioteca con el PC conectado |
 | **Leer en el PC** | El teléfono como mando del lector del PC (páginas, capítulos, índice, anotaciones, voz, fondo sonoro, modo, tamaño de letra, inmersión, avance automático), las teclas de volumen para pasar página (Android) y el libro que pasa de un dispositivo al otro en la frase exacta |
 | **Perfil** | Tu foto y tu nombre, tiempo de lectura, racha y libros terminados, y lo que ocupa cada libro |
-| **Personalización** | Los 100 temas de la suite, primero los de NB Books, con temas de papel para leer horas; español, inglés y portugués |
+| **Personalización** | Los 100 temas de la suite, primero los de NB Books, con temas de papel para leer horas; lenguajes de diseño Tonal, Suave y Nítido; widgets y 64 colores de ícono en Android; español, inglés y portugués |
 
 ## Garantías de privacidad
 
@@ -63,28 +65,32 @@ y, en español, en [docs/audit/privacy.md](docs/audit/privacy.md).
 
 ## Capturas y video
 
-[![NB Books Mobile V1](docs/assets/screenshots/es/demo-poster.webp)](docs/assets/video/nb-books-mobile-demo-es.mp4)
+[![Un recorrido breve por NB Books Mobile](docs/assets/screenshots/es/demo-poster.webp)](docs/assets/video/nb-books-mobile-demo-es.mp4)
 
-*Un recorrido visual de V1 con el perfil ficticio de Nate. ([MP4](docs/assets/video/nb-books-mobile-demo-es.mp4)).*
+*Un recorrido breve con un perfil ficticio. ([MP4](docs/assets/video/nb-books-mobile-demo-es.mp4)).*
 
-| Inicio | Biblioteca | Libro |
+| Inicio | Biblioteca | Librero |
 |---|---|---|
-| ![Inicio: seguir leyendo, la semana de lectura y propuestas de la biblioteca](docs/assets/screenshots/es/home.webp) | ![Biblioteca: libros con filtros y estanterías por autor, serie, colección y materia](docs/assets/screenshots/es/library.webp) | ![Un libro: acciones, avance en cada dispositivo, anotaciones y el resto de su serie](docs/assets/screenshots/es/book.webp) |
+| ![Inicio: seguir leyendo, la semana de lectura y propuestas de la biblioteca](docs/assets/screenshots/es/home.webp) | ![Biblioteca: libros con filtros y estanterías por autor, serie, colección y materia](docs/assets/screenshots/es/library.webp) | ![La biblioteca como un librero de madera](docs/assets/screenshots/es/bookcase.webp) |
 
-| Lectura | Controles del lector | Estudio |
+| Libro | Lectura | Controles del lector |
 |---|---|---|
-| ![El lector con el capítulo y la página abajo](docs/assets/screenshots/es/reader.webp) | ![Los controles del lector en los colores de la página, con la barra de posición](docs/assets/screenshots/es/reader-controls.webp) | ![Anotaciones agrupadas por libro, con filtros](docs/assets/screenshots/es/study.webp) |
+| ![Un libro: acciones, avance en cada dispositivo, anotaciones y el resto de su serie](docs/assets/screenshots/es/book.webp) | ![El lector con el capítulo y la página abajo](docs/assets/screenshots/es/reader.webp) | ![Los controles del lector en los colores de la página, con la barra de posición](docs/assets/screenshots/es/reader-controls.webp) |
 
-| Buscar | Perfil | Leer en el PC |
+| Audiolibros | Escuchar | Narrador |
 |---|---|---|
-| ![Buscar en el teléfono y dentro de todos los libros del PC](docs/assets/screenshots/es/search.webp) | ![Perfil con tiempo de lectura, racha y la semana](docs/assets/screenshots/es/profile.webp) | ![El teléfono como mando del lector del PC](docs/assets/screenshots/es/remote.webp) |
+| ![Los audiolibros preparados en el PC, en el teléfono](docs/assets/screenshots/es/audiobooks.webp) | ![Un audiolibro sonando con el texto siguiendo a la voz](docs/assets/screenshots/es/listening.webp) | ![El narrador compartiendo la pantalla con el texto](docs/assets/screenshots/es/narrator.webp) |
 
-| Autores | Un autor | Temas |
+| Leer en el PC | Estudio | Buscar |
 |---|---|---|
-| ![Los autores de la biblioteca, cada uno con la portada de sus libros](docs/assets/screenshots/es/shelves.webp) | ![La página de un autor con sus libros en el teléfono](docs/assets/screenshots/es/author.webp) | ![Sesenta y siete temas, cuatro de papel para leer horas](docs/assets/screenshots/es/themes.webp) |
+| ![El teléfono como mando del lector del PC](docs/assets/screenshots/es/remote.webp) | ![Tarjetas, notas y anotaciones](docs/assets/screenshots/es/study.webp) | ![Buscar en el teléfono y dentro de todos los libros del PC](docs/assets/screenshots/es/search.webp) |
 
-Los libros de estas imágenes son ediciones de dominio público de [Project Gutenberg](https://www.gutenberg.org), leídas
-desde NB Books en un PC. *Little Nemo in Slumberland* (1905), de Winsor McCay, viene de Wikimedia Commons.
+| Un autor | Perfil | Temas |
+|---|---|---|
+| ![La página de un autor con sus libros en el teléfono](docs/assets/screenshots/es/author.webp) | ![Perfil con tiempo de lectura, racha y la semana](docs/assets/screenshots/es/profile.webp) | ![Temas y lenguajes de diseño](docs/assets/screenshots/es/themes.webp) |
+
+Los libros de estas imágenes son ediciones de dominio público de [Project Gutenberg](https://www.gutenberg.org),
+sincronizadas desde NB Books en un PC. El perfil es ficticio.
 
 ## Instalación rápida
 
@@ -93,17 +99,17 @@ Descarga desde la página de publicaciones y comprueba con `SHA256SUMS` y su fir
 
 | Dispositivo | Paquete |
 |---|---|
-| La mayoría de teléfonos Android (64 bits) | `NB-Books-Mobile-1.0.0-arm64-v8a.apk` |
-| Teléfonos Android antiguos de 32 bits | `NB-Books-Mobile-1.0.0-armeabi-v7a.apk` |
-| Emuladores de Android, Chromebook con Intel o AMD | `NB-Books-Mobile-1.0.0-x86_64.apk` |
-| Cualquier dispositivo Android | `NB-Books-Mobile-1.0.0-universal.apk` |
-| iPhone y iPad | `NB-Books-Mobile-1.0.0-ios-unsigned.ipa` (**sin probar**) |
+| La mayoría de teléfonos Android (64 bits) | `NB-Books-Mobile-1.1.0-arm64-v8a.apk` |
+| Teléfonos Android antiguos de 32 bits | `NB-Books-Mobile-1.1.0-armeabi-v7a.apk` |
+| Emuladores de Android, Chromebook con Intel o AMD | `NB-Books-Mobile-1.1.0-x86_64.apk` |
+| Cualquier dispositivo Android | `NB-Books-Mobile-1.1.0-universal.apk` |
+| iPhone y iPad | `NB-Books-Mobile-1.1.0-ios-unsigned.ipa` (**sin probar**) |
 
 Android 7.0 o posterior es la plataforma verificada. La edición para iOS se publica **sin probar en un dispositivo
 real**, sin firma de Apple y sin PDF: hay que firmarla para instalarla. Las teclas de volumen en Leer en el PC y el
 actualizador son solo de Android.
 
-En el PC hace falta [NB Books](https://github.com/nb-digital-hq/nb-books) 1.0 o posterior, en la misma red.
+En el PC hace falta [NB Books](https://github.com/nb-digital-hq/nb-books) 1.0 o posterior, en la misma red; los audiolibros piden la 1.1.
 
 Para compilar desde el código:
 

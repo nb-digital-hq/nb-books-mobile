@@ -71,9 +71,24 @@ class Estadisticas {
   final List<int> diasSemana;
 }
 
-/// Un libro se da por terminado al pasar del 98 %: el resto suelen ser notas y
-/// colofón.
-const double kTerminado = 0.98;
+/// Desde dónde un libro cuenta como empezado y como terminado: los mismos límites que
+/// NB Books en el PC, para que los dos digan lo mismo. Abrirlo para curiosear no es
+/// estar leyéndolo.
+const double kEmpezado = 0.01;
+const double kTerminado = 0.99;
+
+/// Lo leído de un libro empezado, o nada si no lo está.
+double? siEmpezado(double? avance) =>
+    avance != null && avance >= kEmpezado ? avance : null;
+
+/// Lo que duró una sesión de lectura, en segundos.
+int segundosDeSesion(Sesion s) {
+  final DateTime? i = DateTime.tryParse(s.inicio);
+  final DateTime? f = s.fin == null ? null : DateTime.tryParse(s.fin!);
+  if (i == null || f == null || !f.isAfter(i)) return 0;
+  // Una sesión olvidada abierta no cuenta como una tarde entera.
+  return f.difference(i).inSeconds.clamp(0, 180 * 60);
+}
 
 Estadisticas calcularEstadisticas({
   required List<Edicion> ediciones,
@@ -96,15 +111,10 @@ Estadisticas calcularEstadisticas({
   final Map<DateTime, int> porDia = <DateTime, int>{};
   int segundos = 0;
   for (final Sesion s in sesiones) {
-    final DateTime? i = DateTime.tryParse(s.inicio);
-    final DateTime? f = s.fin == null ? null : DateTime.tryParse(s.fin!);
-    if (!ids.contains(s.edicion) || i == null || f == null || !f.isAfter(i)) {
-      continue;
-    }
-    // Una sesión olvidada abierta no cuenta como una tarde entera.
-    final int seg = f.difference(i).inSeconds.clamp(0, 180 * 60);
+    final int seg = segundosDeSesion(s);
+    if (!ids.contains(s.edicion) || seg == 0) continue;
     segundos += seg;
-    final DateTime d = DateUtils.dateOnly(i.toLocal());
+    final DateTime d = DateUtils.dateOnly(DateTime.parse(s.inicio).toLocal());
     porDia[d] = (porDia[d] ?? 0) + seg;
   }
   final List<int> semana = <int>[
@@ -123,7 +133,9 @@ Estadisticas calcularEstadisticas({
   return Estadisticas(
     libros: ediciones.length,
     descargados: ediciones.where((Edicion e) => e.ruta != null).length,
-    leyendo: avance.values.where((double v) => v < kTerminado).length,
+    leyendo: avance.values
+        .where((double v) => v >= kEmpezado && v < kTerminado)
+        .length,
     terminados: avance.values.where((double v) => v >= kTerminado).length,
     anotaciones: anotaciones
         .where((Anotacion a) => ids.contains(a.edicion) && a.tipo != 'bookmark')
@@ -179,5 +191,6 @@ String bytesLegibles(int b) {
     v /= 1024;
     i++;
   }
-  return '${v.toStringAsFixed(v >= 10 ? 0 : 1)} ${u[i]}';
+  final String n = v.toStringAsFixed(v >= 10 ? 0 : 1);
+  return '${idiomaActivo == Idioma.en ? n : n.replaceAll('.', ',')} ${u[i]}';
 }

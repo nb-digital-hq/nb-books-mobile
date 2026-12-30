@@ -7,19 +7,27 @@ import 'package:go_router/go_router.dart';
 import '../../app/app_shell.dart';
 import '../../app/tab_reselect.dart';
 import '../../features/about/presentation/acerca_screen.dart';
+import '../../features/audiobooks/audiolibros_screen.dart';
+import '../../features/audiobooks/escucha_screen.dart';
 import '../../features/library/presentation/biblioteca_screen.dart';
 import '../../features/library/presentation/estante_screen.dart';
 import '../../features/library/presentation/ficha_screen.dart';
 import '../../features/library/presentation/inicio_screen.dart';
+import '../../features/profile/anio_screen.dart';
 import '../../features/read_on_pc/mando_screen.dart';
 import '../../features/reader/presentation/lector_screen.dart';
 import '../../features/search/buscar_screen.dart';
 import '../../features/settings/almacenamiento_screen.dart';
 import '../../features/settings/configuracion_screen.dart';
+import '../../features/settings/copias_screen.dart';
+import '../../features/settings/icono_app_screen.dart';
 import '../../features/settings/pc_screen.dart';
 import '../../features/settings/perfil_screen.dart';
+import '../../features/settings/privacidad_screen.dart';
 import '../../features/settings/temas_screen.dart';
 import '../../features/study/estudio_screen.dart';
+import '../../features/study/retos_screen.dart';
+import '../../features/study/sesion_screen.dart';
 import '../../features/sync/presentation/emparejar_screen.dart';
 import '../../features/sync/presentation/seleccion_screen.dart';
 import '../../shared/widgets/scroll_persistido.dart';
@@ -29,12 +37,13 @@ const String kRutaInicial = 'navegacion.pestana';
 const Set<String> _rutasRaiz = <String>{
   '/inicio',
   '/biblioteca',
+  '/audiolibros',
   '/buscar',
   '/estudio',
 };
 // Reanudar una vista no debe volver a abrir el escáner ni enviar órdenes al PC.
 final RegExp _vistaRestaurable = RegExp(
-  r'^/(?:libro/[^/]+|leer/[^/]+|estante/[^/]+/[^/]+|perfil|configuracion|pc|almacenamiento|temas|acerca)$',
+  r'^/(?:libro/[^/]+|leer/[^/]+|estante/[^/]+/[^/]+|perfil|anio|configuracion|pc|almacenamiento|temas|icono|copias|privacidad|acerca)$',
 );
 
 final rutaInicialProvider = Provider<String?>((Ref ref) => null);
@@ -52,6 +61,13 @@ GoRoute _pestana(String ruta, int i, Widget pantalla) => GoRoute(
           child: ScrollArribaAlReseleccionar(tab: i, child: pantalla),
         ),
 );
+
+/// La pantalla que se ve, también si se apiló con `push`.
+String rutaActiva(GoRouter router) {
+  final RouteMatchList l = router.routerDelegate.currentConfiguration;
+  final RouteMatch? hoja = l.lastOrNull;
+  return (hoja is ImperativeRouteMatch ? hoja.matches.uri : l.uri).toString();
+}
 
 /// Las pestañas viven en un [StatefulShellRoute] con la barra inferior; el
 /// lector, la ficha y los ajustes se apilan encima a pantalla completa.
@@ -88,10 +104,15 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
             ],
           ),
           StatefulShellBranch(
-            routes: <RouteBase>[_pestana('/buscar', 2, const BuscarScreen())],
+            routes: <RouteBase>[
+              _pestana('/audiolibros', 2, const AudiolibrosScreen()),
+            ],
           ),
           StatefulShellBranch(
-            routes: <RouteBase>[_pestana('/estudio', 3, const EstudioScreen())],
+            routes: <RouteBase>[_pestana('/buscar', 3, const BuscarScreen())],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[_pestana('/estudio', 4, const EstudioScreen())],
           ),
         ],
       ),
@@ -100,6 +121,12 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         path: '/libro/:id',
         builder: (BuildContext context, GoRouterState state) =>
             FichaScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: _raiz,
+        path: '/escucha',
+        builder: (BuildContext context, GoRouterState state) =>
+            const EscuchaScreen(),
       ),
       GoRoute(
         parentNavigatorKey: _raiz,
@@ -143,6 +170,24 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
       ),
       GoRoute(
         parentNavigatorKey: _raiz,
+        path: '/anio',
+        builder: (BuildContext context, GoRouterState state) =>
+            const AnioScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _raiz,
+        path: '/repaso',
+        builder: (BuildContext context, GoRouterState state) =>
+            const SesionScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _raiz,
+        path: '/retos',
+        builder: (BuildContext context, GoRouterState state) =>
+            const RetosScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _raiz,
         path: '/pc',
         builder: (BuildContext context, GoRouterState state) =>
             const PcScreen(),
@@ -164,6 +209,24 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         path: '/temas',
         builder: (BuildContext context, GoRouterState state) =>
             const TemasScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _raiz,
+        path: '/icono',
+        builder: (BuildContext context, GoRouterState state) =>
+            const IconoAppScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _raiz,
+        path: '/copias',
+        builder: (BuildContext context, GoRouterState state) =>
+            const CopiasScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _raiz,
+        path: '/privacidad',
+        builder: (BuildContext context, GoRouterState state) =>
+            const PrivacidadScreen(),
       ),
       GoRoute(
         parentNavigatorKey: _raiz,
@@ -190,10 +253,7 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         router.routerDelegate.currentConfiguration;
     final String rutaBase = configuracion.uri.path;
     if (_rutasRaiz.contains(rutaBase)) raiz = rutaBase;
-    final RouteMatch? hoja = configuracion.lastOrNull;
-    final String activa = hoja is ImperativeRouteMatch
-        ? hoja.matches.uri.toString()
-        : configuracion.uri.toString();
+    final String activa = rutaActiva(router);
     final String valor = _vistaRestaurable.hasMatch(activa)
         ? '$raiz\n$activa'
         : raiz;

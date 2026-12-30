@@ -5,7 +5,7 @@ import 'package:nb_books_mobile/core/security/secure_store.dart';
 import 'package:nb_books_mobile/data/db/database.dart';
 import 'package:nb_books_mobile/features/library/application/estantes.dart';
 import 'package:nb_books_mobile/features/profile/perfil.dart';
-import 'package:nb_books_mobile/features/study/estudio_screen.dart';
+import 'package:nb_books_mobile/features/study/practica.dart';
 import 'package:nb_books_mobile/features/library/presentation/inicio_screen.dart';
 import 'package:nb_books_mobile/features/sync/application/sync_controller.dart';
 import 'package:nb_books_mobile/shared/theme/nb_theme.dart';
@@ -47,9 +47,7 @@ void main() {
               diasSemana: <int>[0, 0, 0, 0, 0, 0, 0],
             ),
           ),
-          pendientesProvider.overrideWith(
-            (Ref ref) => const Stream<List<Tarjeta>>.empty(),
-          ),
+          pendientesProvider.overrideWith((Ref ref) => const <Tarjeta>[]),
           coleccionesProvider.overrideWith(
             (Ref ref) => const Stream<List<Coleccion>>.empty(),
           ),

@@ -35,7 +35,7 @@ class TarjetaDeLibro extends ConsumerWidget {
     final double? descarga = ref.watch(descargaDe(edicion.id));
     final double? avance = ref.watch(
       avanceProvider.select(
-        (Map<String, (double, String)> m) => m[edicion.id]?.$1,
+        (Map<String, (double, String)> m) => siEmpezado(m[edicion.id]?.$1),
       ),
     );
     final String autor = autoresDe(edicion);
@@ -54,6 +54,7 @@ class TarjetaDeLibro extends ConsumerWidget {
                   titulo: edicion.titulo,
                   autor: autor,
                   ruta: edicion.rutaPortada,
+                  conDistintivo: Distintivo.visible(edicion, descarga),
                 ),
                 if (avance != null)
                   Positioned(
@@ -67,6 +68,7 @@ class TarjetaDeLibro extends ConsumerWidget {
                       child: LinearProgressIndicator(
                         // Una franja mínima: empezado se ve aunque sea poco.
                         value: avance.clamp(0.03, 1.0),
+                        semanticsValue: porcentajeLegible(avance),
                         minHeight: 4,
                         color: avance >= kTerminado ? c.text2 : c.accent,
                         backgroundColor: Colors.black.withValues(alpha: 0.45),
@@ -125,7 +127,7 @@ class FilaDeLibro extends ConsumerWidget {
     final double? descarga = ref.watch(descargaDe(edicion.id));
     final double? avance = ref.watch(
       avanceProvider.select(
-        (Map<String, (double, String)> m) => m[edicion.id]?.$1,
+        (Map<String, (double, String)> m) => siEmpezado(m[edicion.id]?.$1),
       ),
     );
     return InkWell(
@@ -178,6 +180,7 @@ class FilaDeLibro extends ConsumerWidget {
                           width: 90,
                           child: LinearProgressIndicator(
                             value: avance.clamp(0.03, 1.0),
+                            semanticsValue: porcentajeLegible(avance),
                             minHeight: 3,
                             color: c.accent,
                             backgroundColor: c.line,
@@ -214,6 +217,10 @@ class Distintivo extends StatelessWidget {
   const Distintivo({super.key, required this.edicion, required this.descarga});
   final Edicion edicion;
   final double? descarga;
+
+  /// Si hay algo que mostrar; la portada lo usa para dejarle sitio.
+  static bool visible(Edicion edicion, double? descarga) =>
+      descarga != null || edicion.origen == 'telefono' || edicion.ruta != null;
 
   @override
   Widget build(BuildContext context) {
@@ -353,10 +360,13 @@ class FilaDeGrupo extends ConsumerWidget {
 }
 
 /// El porcentaje leído para enseñarlo: "<1 %" antes del primer punto entero,
-/// que un libro empezado no diga 0 %.
+/// que un libro empezado no diga 0 %. Se trunca, con la misma regla que en el PC: no se
+/// dice nunca más de lo leído, y el 100 % es solo lo terminado.
 String porcentajeLegible(double v) => v < 0.01
     ? tr('<1 %')
-    : tr('{n} %', <String, Object?>{'n': (v * 100).round()});
+    : tr('{n} %', <String, Object?>{
+        'n': v >= 0.9999 ? 100 : (v * 100).floor().clamp(0, 99),
+      });
 
 /// La foto de un autor (ADR-012), redonda. Si el archivo ya no está, deja el
 /// hueco del color de superficie en lugar de un error.

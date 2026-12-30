@@ -19,3 +19,4 @@ contexto, las alternativas y sus consecuencias. La plantilla es [000-template.md
 | [010](010-read-on-pc.md) | Leer en el PC | Aceptado |
 | [011](011-pc-only-features.md) | Lo que se queda en el PC | Aceptado |
 | [012](012-author-photos.md) | Fotos de autores desde Wikimedia, solo si la persona lo enciende | Aceptado |
+| [013](013-home-screen.md) | Widgets e ícono de la app en la pantalla de inicio de Android | Aceptado |

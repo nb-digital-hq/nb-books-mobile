@@ -18,9 +18,12 @@ import '../theme/nb_colors.dart';
 /// [child] debe ser el contenido del menú (normalmente un `Column` con
 /// `mainAxisSize: MainAxisSize.min`); NO debe traer su propio `SafeArea` ni
 /// scroll: los aporta este helper.
+///
+/// [cabecera], si la hay, se queda fija arriba mientras lo demás se desplaza.
 Future<T?> mostrarHojaMenu<T>(
   BuildContext context, {
   required WidgetBuilder builder,
+  WidgetBuilder? cabecera,
 }) {
   final NbColors c = context.nb;
   return showModalBottomSheet<T>(
@@ -32,7 +35,15 @@ Future<T?> mostrarHojaMenu<T>(
     constraints: BoxConstraints(
       maxHeight: MediaQuery.sizeOf(context).height * 0.88,
     ),
-    builder: (BuildContext sheetContext) =>
-        SafeArea(child: SingleChildScrollView(child: builder(sheetContext))),
+    builder: (BuildContext sheetContext) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (cabecera != null) cabecera(sheetContext),
+          Flexible(child: SingleChildScrollView(child: builder(sheetContext))),
+        ],
+      ),
+    ),
   );
 }

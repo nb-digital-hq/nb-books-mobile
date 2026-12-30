@@ -12,9 +12,11 @@ import '../../../core/di/providers.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../data/db/database.dart';
 import '../../../shared/theme/nb_colors.dart';
+import '../../../shared/theme/nb_estilo.dart';
 import '../../../shared/theme/nb_theme.dart';
 import '../../../shared/widgets/app_icons.dart';
 import '../../../shared/widgets/chip_pill.dart';
+import '../../../shared/widgets/fila_horizontal.dart';
 import '../../../shared/widgets/portada.dart';
 import '../../../shared/widgets/section_head.dart';
 import '../../local_books/libros_del_telefono.dart';
@@ -144,10 +146,9 @@ class FichaScreen extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 4),
-                      decoration: BoxDecoration(
-                        color: c.bg2,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: c.line),
+                      decoration: context.estilo.tarjeta(
+                        c,
+                        radio: context.estilo.radioFila,
                       ),
                       child: Column(
                         children: <Widget>[
@@ -284,7 +285,10 @@ class FichaScreen extends ConsumerWidget {
             left: 0,
             right: 0,
             height: MediaQuery.paddingOf(context).top,
-            child: ColoredBox(color: c.bg.withValues(alpha: 0.94)),
+            child: _Velo(
+              color: c.bg,
+              desplazamiento: PrimaryScrollController.of(context),
+            ),
           ),
         ],
       ),
@@ -320,6 +324,27 @@ class FichaScreen extends ConsumerWidget {
 
 /// La cabecera: la portada sobre su propio color, difuminada, como la tapa de
 /// un libro en la mesa.
+/// Lo que separa la hora del texto que pasa por debajo. Arriba del todo no hace falta:
+/// el color de la portada llega hasta el borde.
+class _Velo extends StatelessWidget {
+  const _Velo({required this.color, required this.desplazamiento});
+  final Color color;
+  final ScrollController desplazamiento;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: desplazamiento,
+    builder: (BuildContext context, _) {
+      final double bajado = desplazamiento.hasClients
+          ? desplazamiento.offset
+          : 0;
+      return ColoredBox(
+        color: color.withValues(alpha: (bajado / 80).clamp(0, 1) * 0.94),
+      );
+    },
+  );
+}
+
 class _Cabecera extends StatelessWidget {
   const _Cabecera({required this.e, required this.autores});
   final Edicion e;
@@ -342,25 +367,29 @@ class _Cabecera extends StatelessWidget {
                     ),
                   ),
                 )
-              : ShaderMask(
-                  shaderCallback: (Rect r) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: <Color>[Colors.black, Colors.transparent],
-                    stops: <double>[0.35, 1],
-                  ).createShader(r),
-                  blendMode: BlendMode.dstIn,
-                  child: ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                    child: Opacity(
-                      opacity: 0.55,
-                      child: Image(
-                        image: ResizeImage(
-                          FileImage(File(e.rutaPortada!)),
-                          width: 120,
+              // El difuminado pinta más allá de su recuadro, donde la máscara
+              // ya no lo apaga: sin recorte se ve una franja bajo el autor.
+              : ClipRect(
+                  child: ShaderMask(
+                    shaderCallback: (Rect r) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[Colors.black, Colors.transparent],
+                      stops: <double>[0.35, 1],
+                    ).createShader(r),
+                    blendMode: BlendMode.dstIn,
+                    child: ImageFiltered(
+                      imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                      child: Opacity(
+                        opacity: 0.55,
+                        child: Image(
+                          image: ResizeImage(
+                            FileImage(File(e.rutaPortada!)),
+                            width: 120,
+                          ),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
                         ),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
                   ),
@@ -462,7 +491,7 @@ class _Autoria extends ConsumerWidget {
       ),
     );
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(context.estilo.radioTarjeta),
       onTap: primero == null
           ? null
           : () => context.push(
@@ -530,16 +559,12 @@ class _Carril extends StatelessWidget {
   final List<Edicion> libros;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 236,
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      itemCount: libros.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 14),
-      itemBuilder: (BuildContext ctx, int i) =>
-          TarjetaDeLibro(edicion: libros[i], ancho: 116),
-    ),
+  Widget build(BuildContext context) => FilaHorizontal(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    separacion: 14,
+    children: <Widget>[
+      for (final Edicion e in libros) TarjetaDeLibro(edicion: e, ancho: 116),
+    ],
   );
 }
 
@@ -802,6 +827,7 @@ class _Progreso extends StatelessWidget {
         padding: const EdgeInsets.only(top: 6),
         child: LinearProgressIndicator(
           value: p.clamp(0.02, 1.0),
+          semanticsValue: porcentajeLegible(p),
           minHeight: 4,
           color: c.accent,
           backgroundColor: c.line,

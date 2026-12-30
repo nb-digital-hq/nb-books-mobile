@@ -19,7 +19,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use super::locator::{Locations, Locator};
+use super::locator::{avance_de_pagina, Locations, Locator};
 use super::provider::{
     DocumentProvider, NativePosition, Navigation, NavigationEntry, PageSize, Precision,
     ProviderFactory, ReaderCapabilities, Rendered, Resolution,
@@ -32,9 +32,6 @@ pub const MEDIA_TYPE: &str = "application/vnd.comicbook+zip";
 
 /// Como en el PDF: la publicación es el recurso.
 const RECURSO: &str = "/";
-
-/// Longitud del prefijo `sha256:` de la identidad por contenido.
-const PREFIJO: usize = "sha256:".len();
 
 /// Extensiones de imagen que se consideran páginas.
 ///
@@ -97,9 +94,10 @@ impl ComicDocument {
         // Orden natural: `10.jpg` va después de `9.jpg`, no antes.
         paginas.sort_by(|a, b| orden_natural(a, b));
 
-        let identidad = crate::library::hash_file(path)
-            .map(|(h, _)| h.as_str()[PREFIJO..PREFIJO + 16].to_owned())
-            .unwrap_or_else(|_| "desconocido".to_owned());
+        // Huella de cabecera, cola y tamaño, como la del PDF: solo nombra la
+        // carpeta de la caché. Resumir el archivo entero leía cientos de MB de
+        // un cómic grande antes de enseñar la primera página.
+        let identidad = super::pdf::huella_para_cache(path);
 
         Ok(Self {
             paginas,
@@ -223,7 +221,7 @@ impl DocumentProvider for ComicDocument {
             Locations {
                 fragments: vec![format!("page={pagina}")],
                 progression: Some(0.0),
-                total_progression: Some(f64::from(pagina - 1) / f64::from(self.page_count())),
+                total_progression: Some(avance_de_pagina(pagina, self.page_count())),
                 position: Some(u32::from(pagina)),
             },
             // Sin texto no hay cita, y sin cita no hay segundo escalón. Es lo que

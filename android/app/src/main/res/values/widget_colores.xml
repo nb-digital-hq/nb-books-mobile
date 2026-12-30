@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gabinete, el tema predeterminado: solo la vista previa y lo que tarda la app en mandar el suyo. -->
+<resources>
+    <color name="widget_fondo">#16130F</color>
+    <color name="widget_alta">#2C251C</color>
+    <color name="widget_texto">#F4EDE2</color>
+    <color name="widget_texto2">#C8BCA8</color>
+    <color name="widget_acento">#FEB61A</color>
+    <color name="widget_tinta">#16130F</color>
+</resources>

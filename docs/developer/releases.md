@@ -12,6 +12,8 @@ coincidan, con la misma fecha.
 
 1. `just verify` en verde, y la CI de `main` en verde.
 2. Si el motor cambió en NB Books: `tool/exportar_motor.sh` y el corpus de conformidad en verde en los dos repositorios.
+   Si cambió el librero: `node tool/exportar_librero.mjs <ruta a NB Books>`; si cambió el narrador,
+   `node tool/exportar_narrador.mjs <ruta a NB Books>`.
 3. APK de publicación firmados en local: por ABI y universal ([empaquetado](packaging.md)).
 4. Prueba en un dispositivo real instalando encima de la versión anterior, contra un NB Books real: la biblioteca, las
    anotaciones y las descargas sobreviven.

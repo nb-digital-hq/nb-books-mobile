@@ -121,6 +121,36 @@ class PerfilScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
               child: _Semana(e: e),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+              child: Card(
+                clipBehavior: Clip.antiAlias,
+                color: c.soft,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  leading: Icon(AppIcons.year, color: c.accent),
+                  title: Text(
+                    tr('Tu año en libros'),
+                    style: TextStyle(
+                      fontFamily: NbFonts.ui,
+                      fontWeight: FontWeight.w800,
+                      color: c.text,
+                    ),
+                  ),
+                  subtitle: Text(
+                    tr(
+                      'Los días que leíste, lo que terminaste y una imagen para guardar.',
+                    ),
+                    style: TextStyle(color: c.text2),
+                  ),
+                  trailing: Icon(AppIcons.chevronRight, color: c.text2),
+                  onTap: () => context.push('/anio'),
+                ),
+              ),
+            ),
             fila(
               MiniDato(
                 icono: AppIcons.timer,

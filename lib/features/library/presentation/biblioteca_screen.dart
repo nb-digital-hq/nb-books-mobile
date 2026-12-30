@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/barra_raiz.dart';
 import '../../../app/tab_reselect.dart';
+import '../../../shared/widgets/fila_horizontal.dart';
 import '../../../shared/widgets/scroll_persistido.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/i18n/i18n.dart';
@@ -21,7 +22,9 @@ import '../../local_books/libros_del_telefono.dart';
 import '../../sync/application/sync_controller.dart';
 import '../application/biblioteca.dart';
 import '../application/estantes.dart';
+import '../application/librero.dart';
 import 'catalogo_pc.dart';
+import 'librero.dart';
 import 'libro_widgets.dart';
 
 const String kSubpestanaBiblioteca = 'navegacion.biblioteca';
@@ -42,6 +45,12 @@ class BibliotecaScreen extends ConsumerWidget {
       for (final Estante e in Estante.values) Tab(text: e.plural),
       if (conPc) Tab(text: tr('Todo el PC')),
     ];
+    ref.listen(colaDescargasProvider, (EstadoCola? antes, EstadoCola ahora) {
+      if (!(antes?.activa ?? false) || ahora.activa) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_comoVa(ahora))));
+    });
     return DefaultTabController(
       length: pestanas.length,
       initialIndex: ref
@@ -50,7 +59,9 @@ class BibliotecaScreen extends ConsumerWidget {
       child: Column(
         children: <Widget>[
           BarraRaiz(titulo: tr('Biblioteca'), trailing: const _Menu()),
-          if (conPc || ref.watch(colaDescargasProvider).activa)
+          if (ref.watch(
+            colaDescargasProvider.select((EstadoCola q) => q.activa),
+          ))
             const _DescargaMasiva(),
           TabBar(
             isScrollable: true,
@@ -86,6 +97,15 @@ class BibliotecaScreen extends ConsumerWidget {
   }
 }
 
+String _comoVa(EstadoCola cola) => tr(
+  '{hechos} completados · {fallos} fallidos · {total} en total',
+  <String, Object?>{
+    'hechos': cola.hechos,
+    'fallos': cola.fallos,
+    'total': cola.total,
+  },
+);
+
 class _Menu extends ConsumerWidget {
   const _Menu();
 
@@ -95,12 +115,22 @@ class _Menu extends ConsumerWidget {
     final bool ocultar = ref.watch(ocultarTelefonoProvider).value ?? false;
     final bool conPc =
         ref.watch(syncProvider.select((EstadoSync s) => s.pc)) != null;
+    final List<Edicion> porDescargar =
+        (ref.watch(edicionesProvider).value ?? const <Edicion>[])
+            .where(
+              (Edicion e) =>
+                  e.origen == 'pc' && e.huella != null && e.ruta == null,
+            )
+            .toList();
+    final bool descargando = ref.watch(
+      colaDescargasProvider.select((EstadoCola q) => q.activa),
+    );
     return PopupMenuButton<String>(
       icon: const Icon(AppIcons.more),
       onSelected: (String v) async {
         switch (v) {
           case 'anadir':
-            final int n = await anadirLibrosDelTelefono(
+            final r = await anadirLibrosDelTelefono(
               db,
               ref.read(documentosProvider),
               formatoNoAdmitido: () {
@@ -117,19 +147,28 @@ class _Menu extends ConsumerWidget {
                 }
               },
             );
-            if (context.mounted && n > 0) {
+            final String? aviso = avisoDeAnadidos(r, ocultos: ocultar);
+            if (context.mounted && aviso != null) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(
-                    n == 1
-                        ? tr('1 libro añadido.')
-                        : tr('{n} libros añadidos.', <String, Object?>{'n': n}),
-                  ),
+                  content: Text(aviso),
+                  persist: false,
+                  action: ocultar
+                      ? SnackBarAction(
+                          label: tr('Mostrarlos'),
+                          onPressed: () =>
+                              db.fijarAjuste(kOcultarTelefono, '0'),
+                        )
+                      : null,
                 ),
               );
             }
           case 'ocultar':
             await db.fijarAjuste(kOcultarTelefono, ocultar ? '0' : '1');
+          case 'descargar':
+            await ref
+                .read(colaDescargasProvider.notifier)
+                .iniciar(porDescargar);
           case 'elegir':
             await context.push(conPc ? '/seleccion' : '/emparejar');
         }
@@ -141,6 +180,12 @@ class _Menu extends ConsumerWidget {
             conPc ? tr('Elegir libros del PC') : tr('Emparejar con el PC'),
           ),
         ),
+        if (conPc)
+          PopupMenuItem<String>(
+            value: 'descargar',
+            enabled: porDescargar.isNotEmpty && !descargando,
+            child: Text(tr('Descargar todo')),
+          ),
         PopupMenuItem<String>(
           value: 'anadir',
           child: Text(tr('Añadir libros del teléfono')),
@@ -167,7 +212,8 @@ class _Libros extends ConsumerWidget {
     final AppDatabase db = ref.read(databaseProvider);
     final Filtro filtro = ref.watch(filtroProvider).value ?? Filtro.todos;
     final Orden orden = ref.watch(ordenProvider).value ?? Orden.recientes;
-    final bool rejilla = ref.watch(rejillaProvider).value ?? true;
+    final ModoDeVer modo =
+        ref.watch(modoDeVerProvider).value ?? ModoDeVer.cuadricula;
     final List<Edicion> todos = ref.watch(librosVisiblesProvider);
     final bool hayTelefono = todos.any((Edicion e) => e.origen == 'telefono');
     final List<Edicion> lista = filtrarYOrdenar(
@@ -177,24 +223,17 @@ class _Libros extends ConsumerWidget {
       orden,
     );
 
-    final Widget chips = SizedBox(
-      height: 46,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-        children: <Widget>[
-          for (final Filtro f in Filtro.values)
-            if (f != Filtro.telefono || hayTelefono || filtro == f)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChipPill(
-                  label: f.nombre,
-                  active: f == filtro,
-                  onTap: () => db.fijarAjuste(kFiltro, f.name),
-                ),
-              ),
-        ],
-      ),
+    final Widget chips = FilaHorizontal(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+      children: <Widget>[
+        for (final Filtro f in Filtro.values)
+          if (f != Filtro.telefono || hayTelefono || filtro == f)
+            ChipPill(
+              label: f.nombre,
+              active: f == filtro,
+              onTap: () => db.fijarAjuste(kFiltro, f.name),
+            ),
+      ],
     );
 
     final Widget cabecera = Padding(
@@ -240,9 +279,12 @@ class _Libros extends ConsumerWidget {
             label: Text(orden.nombre),
           ),
           IconButton(
-            tooltip: rejilla ? tr('Ver en lista') : tr('Ver en cuadrícula'),
-            icon: Icon(rejilla ? AppIcons.list : AppIcons.grid, size: 20),
-            onPressed: () => db.fijarAjuste(kRejilla, rejilla ? '0' : '1'),
+            tooltip: tr('Cómo ver los libros'),
+            icon: Icon(modo.icono, size: 20),
+            onPressed: () => mostrarHojaMenu<void>(
+              context,
+              builder: (BuildContext _) => const _ComoVerlos(),
+            ),
           ),
         ],
       ),
@@ -254,7 +296,17 @@ class _Libros extends ConsumerWidget {
         hasScrollBody: false,
         child: _Vacio(filtro: filtro, nada: todos.isEmpty),
       );
-    } else if (rejilla) {
+    } else if (modo == ModoDeVer.librero) {
+      cuerpo = SliverPadding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 24),
+        sliver: SliverLibrero(
+          libros: lista,
+          aspecto:
+              ref.watch(aspectoDelLibreroProvider).value ??
+              const AspectoDelLibrero(),
+        ),
+      );
+    } else if (modo == ModoDeVer.cuadricula) {
       final int columnas = gridColumns(MediaQuery.sizeOf(context).width) + 1;
       cuerpo = SliverPadding(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
@@ -288,6 +340,108 @@ class _Libros extends ConsumerWidget {
           cuerpo,
         ],
       ),
+    );
+  }
+}
+
+extension on ModoDeVer {
+  IconData get icono => switch (this) {
+    ModoDeVer.cuadricula => AppIcons.grid,
+    ModoDeVer.lista => AppIcons.list,
+    ModoDeVer.librero => AppIcons.shelves,
+  };
+}
+
+/// Los tres modos y, con el librero puesto, su madera y su decoración. Los cambios se
+/// ven detrás según se eligen.
+class _ComoVerlos extends ConsumerWidget {
+  const _ComoVerlos();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppDatabase db = ref.read(databaseProvider);
+    final ModoDeVer modo =
+        ref.watch(modoDeVerProvider).value ?? ModoDeVer.cuadricula;
+    final AspectoDelLibrero aspecto =
+        ref.watch(aspectoDelLibreroProvider).value ?? const AspectoDelLibrero();
+
+    Widget grupo(String titulo, List<Widget> opciones) => Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            titulo,
+            style: TextStyle(
+              fontFamily: NbFonts.ui,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: context.nb.text2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: opciones),
+        ],
+      ),
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (final ModoDeVer m in ModoDeVer.values)
+          ListTile(
+            leading: Icon(m.icono),
+            title: Text(m.nombre),
+            selected: m == modo,
+            trailing: m == modo ? const Icon(AppIcons.check) : null,
+            onTap: () {
+              db.fijarAjuste(kModo, m.guardado);
+              // El librero deja la hoja abierta: debajo se elige cómo es.
+              if (m != ModoDeVer.librero) {
+                Navigator.pop(context);
+              }
+            },
+          ),
+        if (modo == ModoDeVer.librero) ...<Widget>[
+          grupo(tr('Madera'), <Widget>[
+            for (final Madera m in Madera.values)
+              ChipPill(
+                label: switch (m) {
+                  Madera.nogal => tr('Nogal'),
+                  Madera.roble => tr('Roble'),
+                  Madera.cerezo => tr('Cerezo'),
+                  Madera.pino => tr('Pino'),
+                  Madera.ebano => tr('Ébano'),
+                  Madera.blanca => tr('Blanca'),
+                },
+                active: m == aspecto.madera,
+                onTap: () => db.fijarAjuste(
+                  kLibrero,
+                  AspectoDelLibrero(m, aspecto.decoracion).guardado,
+                ),
+              ),
+          ]),
+          grupo(tr('Decoración'), <Widget>[
+            for (final Decoracion d in Decoracion.values)
+              ChipPill(
+                label: switch (d) {
+                  Decoracion.mixta => tr('Mixta'),
+                  Decoracion.plantas => tr('Plantas'),
+                  Decoracion.clasica => tr('Clásica'),
+                  Decoracion.acogedora => tr('Acogedora'),
+                  Decoracion.ninguna => tr('Ninguna'),
+                },
+                active: d == aspecto.decoracion,
+                onTap: () => db.fijarAjuste(
+                  kLibrero,
+                  AspectoDelLibrero(aspecto.madera, d).guardado,
+                ),
+              ),
+          ]),
+        ],
+        const SizedBox(height: 12),
+      ],
     );
   }
 }
@@ -372,6 +526,8 @@ class _Estantes extends ConsumerWidget {
   }
 }
 
+/// Cómo va la descarga de todos los libros, con su pausa y su cancelación. Solo está
+/// mientras dura: se empieza desde el menú.
 class _DescargaMasiva extends ConsumerWidget {
   const _DescargaMasiva();
 
@@ -379,13 +535,6 @@ class _DescargaMasiva extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final EstadoCola cola = ref.watch(colaDescargasProvider);
     final ColaDescargas control = ref.read(colaDescargasProvider.notifier);
-    final List<Edicion> libros =
-        (ref.watch(edicionesProvider).value ?? const <Edicion>[])
-            .where(
-              (Edicion e) =>
-                  e.origen == 'pc' && e.huella != null && e.ruta == null,
-            )
-            .toList();
     final String? actual = cola.actual;
     final double avance = actual == null
         ? 0
@@ -394,43 +543,26 @@ class _DescargaMasiva extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         children: <Widget>[
-          if (cola.activa)
-            LinearProgressIndicator(
-              value: ((cola.hechos + cola.fallos + avance) / cola.total).clamp(
-                0.0,
-                1.0,
+          LinearProgressIndicator(
+            value: ((cola.hechos + cola.fallos + avance) / cola.total).clamp(
+              0.0,
+              1.0,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(_comoVa(cola)),
+          Wrap(
+            children: <Widget>[
+              TextButton(
+                onPressed: cola.pausada ? control.reanudar : control.pausar,
+                child: Text(cola.pausada ? tr('Reanudar') : tr('Pausar')),
               ),
-            ),
-          if (cola.total > 0)
-            Text(
-              tr(
-                '{hechos} completados · {fallos} fallidos · {total} en total',
-                <String, Object?>{
-                  'hechos': cola.hechos,
-                  'fallos': cola.fallos,
-                  'total': cola.total,
-                },
+              TextButton(
+                onPressed: control.cancelar,
+                child: Text(tr('Cancelar')),
               ),
-            ),
-          if (cola.activa)
-            Wrap(
-              children: <Widget>[
-                TextButton(
-                  onPressed: cola.pausada ? control.reanudar : control.pausar,
-                  child: Text(cola.pausada ? tr('Reanudar') : tr('Pausar')),
-                ),
-                TextButton(
-                  onPressed: control.cancelar,
-                  child: Text(tr('Cancelar')),
-                ),
-              ],
-            )
-          else
-            TextButton.icon(
-              onPressed: libros.isEmpty ? null : () => control.iniciar(libros),
-              icon: const Icon(AppIcons.download),
-              label: Text(tr('Descargar todo')),
-            ),
+            ],
+          ),
         ],
       ),
     );

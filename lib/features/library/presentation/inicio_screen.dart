@@ -5,19 +5,23 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../audiobooks/audiolibros_screen.dart';
 import '../../../app/barra_raiz.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../data/db/database.dart';
 import '../../../shared/theme/nb_colors.dart';
+import '../../../shared/theme/nb_estilo.dart';
 import '../../../shared/theme/nb_theme.dart';
 import '../../../shared/widgets/app_icons.dart';
 import '../../../shared/widgets/chip_pill.dart';
+import '../../../shared/widgets/fila_horizontal.dart';
 import '../../../shared/widgets/portada.dart';
 import '../../../shared/widgets/section_head.dart';
 import '../../offline/descargas.dart';
 import '../../profile/perfil.dart';
 import '../../study/estudio_screen.dart';
+import '../../study/practica.dart';
 import '../../sync/application/sync_controller.dart';
 import '../application/biblioteca.dart';
 import '../application/estantes.dart';
@@ -44,7 +48,7 @@ class InicioScreen extends ConsumerWidget {
     final List<Edicion> libros = ref.watch(librosVisiblesProvider);
     final Map<String, (double, String)> avance = ref.watch(avanceProvider);
     final Estadisticas est = ref.watch(estadisticasProvider);
-    final int repasar = ref.watch(pendientesProvider).value?.length ?? 0;
+    final int repasar = ref.watch(pendientesProvider).length;
     final List<Coleccion> colecciones =
         ref.watch(coleccionesProvider).value ?? const <Coleccion>[];
     final String nombre = ref.watch(nombrePerfilProvider).value ?? '';
@@ -64,9 +68,25 @@ class InicioScreen extends ConsumerWidget {
       return r;
     }
 
-    // Seguir leyendo: lo empezado y sin terminar, lo último primero.
+    bool empezado(Edicion e) => av(e) >= kEmpezado;
+
+    // Seguir leyendo: lo empezado y sin terminar, lo último primero. Sin nada
+    // empezado se ofrece lo último que se abrió, como en el PC.
+    final List<Edicion> empezados = filtrarYOrdenar(
+      libros,
+      avance,
+      Filtro.enCurso,
+      Orden.leidos,
+    );
     final List<Edicion> leyendo = sinUsar(
-      filtrarYOrdenar(libros, avance, Filtro.enCurso, Orden.leidos),
+      empezados.isNotEmpty
+          ? empezados
+          : filtrarYOrdenar(
+              libros.where((Edicion e) => avance.containsKey(e.id)).toList(),
+              avance,
+              Filtro.sinEmpezar,
+              Orden.leidos,
+            ).take(1),
       12,
     );
 
@@ -74,11 +94,11 @@ class InicioScreen extends ConsumerWidget {
     // el primero que falta por empezar.
     final List<Edicion> siguienteEnSerie = <Edicion>[];
     for (final Grupo g in agrupar(libros, Estante.serie)) {
-      if (!g.libros.any((Edicion e) => avance.containsKey(e.id))) {
+      if (!g.libros.any(empezado)) {
         continue;
       }
       final Edicion? s = g.libros
-          .where((Edicion e) => !avance.containsKey(e.id))
+          .where((Edicion e) => !empezado(e))
           .firstOrNull;
       if (s != null) {
         siguienteEnSerie.add(s);
@@ -104,7 +124,7 @@ class InicioScreen extends ConsumerWidget {
                 .where((Grupo g) => g.clave == autor)
                 .firstOrNull
                 ?.libros
-                .where((Edicion e) => !avance.containsKey(e.id))
+                .where((Edicion e) => !empezado(e))
                 .toList() ??
             const <Edicion>[];
       }
@@ -142,9 +162,9 @@ class InicioScreen extends ConsumerWidget {
       if (leyendo.isNotEmpty) ...<Widget>[
         _Pad(child: SectionHead(title: tr('Seguir leyendo'))),
         _Continuar(edicion: leyendo.first, avance: av(leyendo.first)),
-        if (leyendo.length > 1)
-          _Carril(libros: leyendo.skip(1).toList(), alto: 236),
+        if (leyendo.length > 1) _Carril(libros: leyendo.skip(1).toList()),
       ],
+      const SeguirEscuchando(titulo: true),
       if (est.minutos > 0 || repasar > 0)
         _Pad(
           child: Row(
@@ -207,16 +227,9 @@ class InicioScreen extends ConsumerWidget {
       ],
       if (cols.isNotEmpty) ...<Widget>[
         _Pad(child: SectionHead(title: tr('Tus colecciones'))),
-        SizedBox(
-          height: 150,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            itemCount: cols.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (BuildContext ctx, int i) =>
-                _Coleccion(grupo: cols[i]),
-          ),
+        FilaHorizontal(
+          separacion: 12,
+          children: <Widget>[for (final Grupo g in cols) _Coleccion(grupo: g)],
         ),
       ],
     ];
@@ -266,14 +279,13 @@ class InicioScreen extends ConsumerWidget {
   }
 
   static String _saludo(String nombre) {
+    // Las mismas horas que en el PC: los dos se miran a la vez.
     final int h = DateTime.now().hour;
-    final String base = h < 6
+    final String base = h < 5 || h >= 19
         ? tr('Buenas noches')
-        : h < 13
+        : h < 12
         ? tr('Buenos días')
-        : h < 20
-        ? tr('Buenas tardes')
-        : tr('Buenas noches');
+        : tr('Buenas tardes');
     return nombre.isEmpty ? base : '$base, ${nombre.split(' ').first}';
   }
 }
@@ -289,22 +301,17 @@ class _Pad extends StatelessWidget {
 
 /// Un carril horizontal de portadas.
 class _Carril extends StatelessWidget {
-  const _Carril({required this.libros, this.alto = 250, this.conAutor = true});
+  const _Carril({required this.libros, this.conAutor = true});
   final List<Edicion> libros;
-  final double alto;
   final bool conAutor;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: alto,
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      itemCount: libros.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 14),
-      itemBuilder: (BuildContext ctx, int i) =>
-          TarjetaDeLibro(edicion: libros[i], ancho: 124, conAutor: conAutor),
-    ),
+  Widget build(BuildContext context) => FilaHorizontal(
+    separacion: 14,
+    children: <Widget>[
+      for (final Edicion e in libros)
+        TarjetaDeLibro(edicion: e, ancho: 124, conAutor: conAutor),
+    ],
   );
 }
 
@@ -347,16 +354,16 @@ class _Continuar extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(18, 2, 18, 14),
       child: Material(
         color: c.bg2,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(context.estilo.radioTarjeta),
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(context.estilo.radioTarjeta),
           onTap: enTelefono
               ? abrir
               : () => context.push('/libro/${edicion.id}'),
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(context.estilo.radioTarjeta),
               border: Border.all(color: c.line),
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -412,6 +419,7 @@ class _Continuar extends ConsumerWidget {
                           Expanded(
                             child: LinearProgressIndicator(
                               value: avance.clamp(0.02, 1.0),
+                              semanticsValue: porcentajeLegible(avance),
                               minHeight: 5,
                               color: c.accent,
                               backgroundColor: c.line,
@@ -583,15 +591,17 @@ class _Cajita extends StatelessWidget {
     final NbColors c = context.nb;
     return Material(
       color: c.bg2,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(context.estilo.radioTarjeta),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(context.estilo.radioTarjeta),
         onTap: alPulsar,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(context.estilo.radioTarjeta),
+            border: context.estilo.bordeTarjeta
+                ? Border.all(color: c.line)
+                : null,
           ),
           child: child,
         ),
@@ -608,23 +618,19 @@ class _Coleccion extends StatelessWidget {
   Widget build(BuildContext context) {
     final NbColors c = context.nb;
     return InkWell(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(context.estilo.radioTarjeta),
       onTap: () => context.push(
         '/estante/${Estante.coleccion.name}/${Uri.encodeComponent(grupo.clave)}',
       ),
       child: Container(
         width: 200,
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: c.bg2,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: c.line),
-        ),
+        decoration: context.estilo.tarjeta(c),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             AbanicoDePortadas(libros: grupo.libros, alto: 70),
-            const Spacer(),
+            const SizedBox(height: 12),
             Text(
               grupo.nombre,
               maxLines: 1,
@@ -698,11 +704,7 @@ class _Aviso extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-        decoration: BoxDecoration(
-          color: c.bg2,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: c.line),
-        ),
+        decoration: context.estilo.tarjeta(c, radio: context.estilo.radioFila),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -728,11 +730,7 @@ class _Bienvenida extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
       child: Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: c.bg2,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: c.line),
-        ),
+        decoration: context.estilo.tarjeta(c),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

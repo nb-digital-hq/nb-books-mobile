@@ -11,9 +11,11 @@ import '../../core/i18n/i18n.dart';
 import '../../core/utils/ids.dart';
 import '../../data/db/database.dart';
 import '../../shared/theme/nb_colors.dart';
+import '../../shared/theme/nb_estilo.dart';
 import '../../shared/theme/nb_theme.dart';
 import '../../shared/widgets/app_icons.dart';
 import '../../shared/widgets/chip_pill.dart';
+import '../../shared/widgets/fila_horizontal.dart';
 import '../../shared/widgets/portada.dart';
 import '../../shared/widgets/sheet.dart';
 import '../library/application/biblioteca.dart';
@@ -21,16 +23,10 @@ import '../library/presentation/libro_widgets.dart' show porcentajeLegible;
 import '../profile/perfil.dart';
 import '../settings/pc_screen.dart';
 import '../sync/application/sync_controller.dart';
-import '../sync/data/sync_repository.dart';
+import 'hoy.dart';
+import 'practica.dart';
+import 'tarjeta_editor.dart';
 
-final StreamProvider<List<Tarjeta>> pendientesProvider =
-    StreamProvider<List<Tarjeta>>(
-      (Ref ref) =>
-          ref.watch(databaseProvider).vigilarTarjetasPendientes(ahoraIso()),
-    );
-final StreamProvider<int> _cuantasTarjetas = StreamProvider<int>(
-  (Ref ref) => ref.watch(databaseProvider).vigilarCuantasTarjetas(),
-);
 final StreamProvider<List<Nota>> _notas = StreamProvider<List<Nota>>(
   (Ref ref) => ref.watch(databaseProvider).vigilarNotas(),
 );
@@ -40,17 +36,19 @@ final StreamProvider<List<Palabra>> _vocabulario =
     );
 
 /// Qué se ve en Estudio.
-enum VistaDeEstudio { repaso, anotaciones, notas, vocabulario }
+enum VistaDeEstudio { repaso, tarjetas, anotaciones, notas, vocabulario }
 
 extension on VistaDeEstudio {
   String get nombre => switch (this) {
-    VistaDeEstudio.repaso => tr('Repaso'),
+    VistaDeEstudio.repaso => tr('Hoy'),
+    VistaDeEstudio.tarjetas => tr('Tarjetas'),
     VistaDeEstudio.anotaciones => tr('Anotaciones'),
     VistaDeEstudio.notas => tr('Notas'),
     VistaDeEstudio.vocabulario => tr('Vocabulario'),
   };
   IconData get icono => switch (this) {
-    VistaDeEstudio.repaso => AppIcons.cards,
+    VistaDeEstudio.repaso => AppIcons.today,
+    VistaDeEstudio.tarjetas => AppIcons.cards,
     VistaDeEstudio.anotaciones => AppIcons.highlight,
     VistaDeEstudio.notas => AppIcons.notes,
     VistaDeEstudio.vocabulario => AppIcons.vocabulary,
@@ -79,8 +77,7 @@ final StreamProvider<VistaDeEstudio> vistaDeEstudioProvider =
           .map(_vistaDe),
     );
 
-/// Estudio: una cosa a la vez, elegida desde el título. Las tarjetas las
-/// genera el PC; el repaso se hace aquí con el mismo cálculo.
+/// Estudio: una cosa a la vez, elegida desde el título.
 class EstudioScreen extends ConsumerWidget {
   const EstudioScreen({super.key});
 
@@ -90,13 +87,13 @@ class EstudioScreen extends ConsumerWidget {
     final VistaDeEstudio vista =
         ref.watch(vistaDeEstudioProvider).value ??
         _vistaDe(ref.read(vistaDeEstudioInicialProvider));
-    final int pendientes = ref.watch(pendientesProvider).value?.length ?? 0;
+    final int pendientes = ref.watch(pendientesProvider).length;
     return Column(
       children: <Widget>[
         BarraRaiz(
           titulo: vista.nombre,
           tituloWidget: InkWell(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(context.estilo.radioControl),
             onTap: () => _elegir(context, ref, vista, pendientes),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
@@ -126,7 +123,8 @@ class EstudioScreen extends ConsumerWidget {
         ),
         Expanded(
           child: switch (vista) {
-            VistaDeEstudio.repaso => const _Repaso(),
+            VistaDeEstudio.repaso => const HoyEnEstudio(),
+            VistaDeEstudio.tarjetas => const _Tarjetas(),
             VistaDeEstudio.anotaciones => const _Anotaciones(),
             VistaDeEstudio.notas => const _Notas(),
             VistaDeEstudio.vocabulario => const _Vocabulario(),
@@ -168,201 +166,176 @@ class EstudioScreen extends ConsumerWidget {
   }
 }
 
-class _Repaso extends ConsumerStatefulWidget {
-  const _Repaso();
+/// Todas las tarjetas. Las propias se corrigen al tocarlas; las demás son del PC.
+class _Tarjetas extends ConsumerStatefulWidget {
+  const _Tarjetas();
 
   @override
-  ConsumerState<_Repaso> createState() => _RepasoState();
+  ConsumerState<_Tarjetas> createState() => _TarjetasState();
 }
 
-class _RepasoState extends ConsumerState<_Repaso> {
-  bool _vuelta = false;
-  int _hechas = 0;
+class _TarjetasState extends ConsumerState<_Tarjetas> {
+  bool _soloPropias = false;
 
-  Future<void> _calificar(Tarjeta t, String calificacion) async {
+  Future<void> _quitar(Tarjeta t) async {
     final AppDatabase db = ref.read(databaseProvider);
-    await db
-        .into(db.repasos)
-        .insert(
-          RepasosCompanion.insert(
-            id: nuevoId(),
-            tarjeta: t.id,
-            calificacion: calificacion,
-            repasadoEn: ahoraIso(),
-            pendiente: const Value<bool>(true),
+    final ScaffoldMessengerState avisos = ScaffoldMessenger.of(context);
+    final SyncController sync = ref.read(syncProvider.notifier);
+    bool devuelta = false;
+    await db.quitarTarjeta(t);
+    final SnackBarClosedReason cierre = await avisos
+        .showSnackBar(
+          SnackBar(
+            persist: false,
+            content: Text(tr('Tarjeta quitada.')),
+            action: SnackBarAction(
+              label: tr('Deshacer'),
+              onPressed: () {
+                devuelta = true;
+                db.devolverTarjeta(t);
+              },
+            ),
           ),
-        );
-    await recalcularTarjeta(db, t.id);
-    setState(() {
-      _vuelta = false;
-      _hechas++;
-    });
-    ref.read(syncProvider.notifier).sincronizar();
+        )
+        .closed;
+    // Se dice al PC cuando ya no se puede deshacer.
+    if (!devuelta && cierre != SnackBarClosedReason.action) {
+      await sync.sincronizar();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final NbColors c = context.nb;
-    final List<Tarjeta> lista =
-        ref.watch(pendientesProvider).value ?? const <Tarjeta>[];
-    final int total = ref.watch(_cuantasTarjetas).value ?? 0;
-    if (lista.isEmpty) {
-      return _Vacio(
-        icono: _hechas > 0 ? AppIcons.done : AppIcons.cards,
-        titulo: _hechas > 0
-            ? tr('Repaso terminado')
-            : total == 0
-            ? tr('Sin tarjetas todavía')
-            : tr('Nada que repasar hoy'),
-        texto: _hechas > 0
-            ? tr('Repasaste {n} tarjetas. Vuelve mañana.', <String, Object?>{
-                'n': _hechas,
-              })
-            : total == 0
-            ? tr(
-                'Las tarjetas se crean en NB Books, en Estudio, y llegan aquí para repasarlas.',
-              )
-            : tr('Tienes {n} tarjetas al día.', <String, Object?>{'n': total}),
-      );
-    }
-    final Tarjeta t = lista.first;
-    final Edicion? libro = t.edicion == null
-        ? null
-        : (ref.watch(edicionesProvider).value ?? const <Edicion>[])
-              .where((Edicion e) => e.id == t.edicion)
-              .firstOrNull;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
+    final List<Tarjeta>? todas = ref.watch(tarjetasProvider).value;
+    if (todas == null) return const SizedBox.shrink();
+    final Map<String, Edicion> ediciones = <String, Edicion>{
+      for (final Edicion e
+          in ref.watch(edicionesProvider).value ?? const <Edicion>[])
+        e.id: e,
+    };
+    final bool hayPropias = todas.any((Tarjeta t) => t.clase == 'propia');
+    final bool soloPropias = _soloPropias && hayPropias;
+    final List<Tarjeta> lista = <Tarjeta>[
+      for (final Tarjeta t in todas)
+        if (!soloPropias || t.clase == 'propia') t,
+    ];
+    return Stack(
+      children: <Widget>[
+        if (todas.isEmpty)
+          _Vacio(
+            icono: AppIcons.cards,
+            titulo: tr('Todavía no tienes tarjetas'),
+            texto: tr(
+              'Escribe la primera, o hazla de una frase mientras lees. Las de NB Books en el PC también llegan aquí.',
+            ),
+          )
+        else
+          Column(
             children: <Widget>[
-              Text(
-                tr('{n} por repasar', <String, Object?>{'n': lista.length}),
-                style: TextStyle(
-                  fontFamily: NbFonts.ui,
-                  fontWeight: FontWeight.w700,
-                  color: c.text2,
-                ),
-              ),
-              const Spacer(),
-              if (_hechas > 0)
-                Text(
-                  tr('{n} hechas', <String, Object?>{'n': _hechas}),
-                  style: TextStyle(color: c.text3),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: _hechas / (_hechas + lista.length),
-            minHeight: 4,
-            color: c.accent,
-            backgroundColor: c.line,
-            borderRadius: BorderRadius.circular(2),
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _vuelta = !_vuelta),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                transitionBuilder: (Widget w, Animation<double> a) =>
-                    FadeTransition(
-                      opacity: a,
-                      child: ScaleTransition(
-                        scale: Tween<double>(begin: 0.97, end: 1).animate(a),
-                        child: w,
-                      ),
-                    ),
-                child: Container(
-                  key: ValueKey<String>('${t.id}$_vuelta'),
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: _vuelta ? c.soft : c.bg2,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: _vuelta ? c.accent : c.line),
-                  ),
-                  child: Column(
+              if (hayPropias)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
+                  child: Row(
                     children: <Widget>[
-                      Text(
-                        _vuelta ? tr('RESPUESTA') : tr('PREGUNTA'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: 1.4,
-                          fontWeight: FontWeight.w800,
-                          color: _vuelta ? c.accent : c.text3,
-                        ),
+                      ChipPill(
+                        label: tr('Todas'),
+                        active: !soloPropias,
+                        onTap: () => setState(() => _soloPropias = false),
                       ),
-                      Expanded(
-                        child: Center(
-                          child: SingleChildScrollView(
-                            child: Text(
-                              _vuelta ? t.reverso : t.anverso,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontFamily: NbFonts.display,
-                                fontSize: 21,
-                                fontWeight: FontWeight.w700,
-                                color: c.text,
-                                height: 1.35,
-                              ),
-                            ),
-                          ),
-                        ),
+                      const SizedBox(width: 8),
+                      ChipPill(
+                        label: tr('Escritas por ti'),
+                        active: soloPropias,
+                        onTap: () => setState(() => _soloPropias = true),
                       ),
-                      if (libro != null)
-                        Text(
-                          libro.titulo,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12.5, color: c.text3),
-                        ),
                     ],
                   ),
                 ),
+              Expanded(
+                child: ListView.builder(
+                  primary: true,
+                  padding: const EdgeInsets.only(bottom: 96),
+                  itemCount: lista.length,
+                  itemBuilder: (BuildContext ctx, int i) {
+                    final Tarjeta t = lista[i];
+                    final Widget fila = _Tarjeta(
+                      alPulsar: t.clase == 'propia'
+                          ? () => editarTarjeta(context, tarjeta: t)
+                          : null,
+                      child: _FilaDeTarjeta(t: t, libro: ediciones[t.edicion]),
+                    );
+                    return t.clase == 'propia'
+                        ? _Deslizable(
+                            clave: t.id,
+                            alQuitar: () => _quitar(t),
+                            child: fila,
+                          )
+                        : fila;
+                  },
+                ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 16),
-          if (!_vuelta)
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-              ),
-              onPressed: () => setState(() => _vuelta = true),
-              child: Text(tr('Ver la respuesta')),
-            )
-          else
-            Row(
-              children: <Widget>[
-                for (final (String clave, String texto, Color color)
-                    in <(String, String, Color)>[
-                      ('again', tr('Otra vez'), const Color(0xFFE5484D)),
-                      ('hard', tr('Difícil'), const Color(0xFFFFA502)),
-                      ('good', tr('Bien'), const Color(0xFF3DDC84)),
-                      ('easy', tr('Fácil'), c.accent),
-                    ])
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(50),
-                          foregroundColor: color,
-                          side: BorderSide(color: color.withValues(alpha: 0.6)),
-                          padding: EdgeInsets.zero,
-                        ),
-                        onPressed: () => _calificar(t, clave),
-                        child: Text(texto, maxLines: 1),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-        ],
-      ),
+        Positioned(
+          right: 18,
+          bottom: 18,
+          child: FloatingActionButton.extended(
+            backgroundColor: c.accent,
+            foregroundColor: c.ink,
+            onPressed: () => editarTarjeta(context),
+            icon: const Icon(AppIcons.plus),
+            label: Text(tr('Nueva tarjeta')),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FilaDeTarjeta extends StatelessWidget {
+  const _FilaDeTarjeta({required this.t, required this.libro});
+  final Tarjeta t;
+  final Edicion? libro;
+
+  @override
+  Widget build(BuildContext context) {
+    final NbColors c = context.nb;
+    final ({List<String> opciones, int correcta})? o = opcionesDe(t);
+    final String respuesta = o == null ? t.reverso : o.opciones[o.correcta];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          t.anverso,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: NbFonts.ui,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            height: 1.35,
+            color: c.text,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          respuesta,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: c.text2, height: 1.4),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          <String>[
+            if (libro != null) libro!.titulo,
+            if (t.clase == 'propia') tr('Escrita por ti'),
+          ].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, color: c.text3),
+        ),
+      ],
     );
   }
 }
@@ -379,6 +352,24 @@ class _Anotaciones extends ConsumerStatefulWidget {
 
 class _AnotacionesState extends ConsumerState<_Anotaciones> {
   _TipoDeAnotacion _tipo = _TipoDeAnotacion.todas;
+
+  Future<void> _quitar(Anotacion a) async {
+    final AppDatabase db = ref.read(databaseProvider);
+    final ScaffoldMessengerState avisos = ScaffoldMessenger.of(context);
+    await db.darDeBaja(a.id);
+    avisos.showSnackBar(
+      SnackBar(
+        // Con acción, el aviso se quedaría hasta tocarlo y taparía la barra de
+        // anotar al abrir un libro.
+        persist: false,
+        content: Text(tr('Anotación quitada.')),
+        action: SnackBarAction(
+          label: tr('Deshacer'),
+          onPressed: () => db.recuperar(a.id),
+        ),
+      ),
+    );
+  }
 
   String _nombre(_TipoDeAnotacion t) => switch (t) {
     _TipoDeAnotacion.todas => tr('Todas'),
@@ -453,7 +444,8 @@ class _AnotacionesState extends ConsumerState<_Anotaciones> {
       for (final Anotacion a in m.value) {
         filas.add(
           _Deslizable(
-            a: a,
+            clave: a.id,
+            alQuitar: () => _quitar(a),
             child: _Anotacion(a: a, e: e),
           ),
         );
@@ -461,23 +453,16 @@ class _AnotacionesState extends ConsumerState<_Anotaciones> {
     }
     return Column(
       children: <Widget>[
-        SizedBox(
-          height: 46,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-            children: <Widget>[
-              for (final _TipoDeAnotacion t in _TipoDeAnotacion.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChipPill(
-                    label: _nombre(t),
-                    active: t == _tipo,
-                    onTap: () => setState(() => _tipo = t),
-                  ),
-                ),
-            ],
-          ),
+        FilaHorizontal(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+          children: <Widget>[
+            for (final _TipoDeAnotacion t in _TipoDeAnotacion.values)
+              ChipPill(
+                label: _nombre(t),
+                active: t == _tipo,
+                onTap: () => setState(() => _tipo = t),
+              ),
+          ],
         ),
         Expanded(
           child: lista.isEmpty
@@ -497,17 +482,22 @@ class _AnotacionesState extends ConsumerState<_Anotaciones> {
   }
 }
 
-/// Deslizar una anotación la quita, con un momento para deshacerlo.
-class _Deslizable extends ConsumerWidget {
-  const _Deslizable({required this.a, required this.child});
-  final Anotacion a;
+/// Deslizar una fila la quita; quien la quita ofrece deshacerlo.
+class _Deslizable extends StatelessWidget {
+  const _Deslizable({
+    required this.clave,
+    required this.alQuitar,
+    required this.child,
+  });
+  final String clave;
+  final VoidCallback alQuitar;
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final NbColors c = context.nb;
     return Dismissible(
-      key: ValueKey<String>(a.id),
+      key: ValueKey<String>(clave),
       direction: DismissDirection.endToStart,
       background: Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
@@ -516,28 +506,12 @@ class _Deslizable extends ConsumerWidget {
           padding: const EdgeInsets.only(right: 20),
           decoration: BoxDecoration(
             color: c.bg3,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(context.estilo.radioFila),
           ),
           child: Icon(AppIcons.trash, color: c.text2),
         ),
       ),
-      onDismissed: (_) async {
-        final AppDatabase db = ref.read(databaseProvider);
-        final ScaffoldMessengerState avisos = ScaffoldMessenger.of(context);
-        await db.darDeBaja(a.id);
-        avisos.showSnackBar(
-          SnackBar(
-            // Con acción, el aviso se quedaría hasta tocarlo y taparía la
-            // barra de anotar al abrir un libro.
-            persist: false,
-            content: Text(tr('Anotación quitada.')),
-            action: SnackBarAction(
-              label: tr('Deshacer'),
-              onPressed: () => db.recuperar(a.id),
-            ),
-          ),
-        );
-      },
+      onDismissed: (_) => alQuitar(),
       child: child,
     );
   }
@@ -806,16 +780,18 @@ class _Tarjeta extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
       child: Material(
         color: c.bg2,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(context.estilo.radioFila),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(context.estilo.radioFila),
           onTap: alPulsar,
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: c.line),
+              borderRadius: BorderRadius.circular(context.estilo.radioFila),
+              border: context.estilo.bordeTarjeta
+                  ? Border.all(color: c.line)
+                  : null,
             ),
             child: child,
           ),

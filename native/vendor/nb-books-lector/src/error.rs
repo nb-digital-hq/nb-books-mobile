@@ -63,31 +63,6 @@ pub enum NbError {
 
     #[error("error interno no clasificado")]
     Internal,
-
-    // --- Extensiones -------------------------------------------
-    //
-    // Cuatro y no cinco. La especificación pedía también uno para
-    // "permiso denegado", y no se añade: `ConsentRequired` ya dice exactamente
-    // eso y ya está traducido. Un código nuevo para lo mismo obligaría al
-    // frontend a distinguir dos cosas que no se distinguen.
-    #[error("el manifiesto de la extensión no es válido")]
-    ExtensionManifestInvalid,
-
-    #[error("la extensión se compiló contra una versión de la API que no se soporta")]
-    ExtensionApiUnsupported,
-
-    #[error("la extensión se pasó de los recursos que tenía concedidos")]
-    ExtensionLimitExceeded,
-
-    #[error("no hay una generación anterior a la que volver")]
-    ExtensionRollbackUnavailable,
-
-    /// La actualización no está firmada por quien firmó lo que ya está
-    /// instalado. Es un código propio y no un `PathNotAllowed` cualquiera
-    /// porque lo que hay que decirle a quien lo ve es muy concreto: esto no es
-    /// una versión nueva de lo que tienes, venga de donde venga.
-    #[error("la actualización no la firma quien firmó la versión instalada")]
-    ExtensionSignatureMismatch,
 }
 
 impl NbError {
@@ -109,11 +84,6 @@ impl NbError {
             Self::Cancelled => "CANCELLED",
             Self::StorageBudgetReached => "STORAGE_BUDGET_REACHED",
             Self::Internal => "INTERNAL",
-            Self::ExtensionManifestInvalid => "EXTENSION_MANIFEST_INVALID",
-            Self::ExtensionApiUnsupported => "EXTENSION_API_UNSUPPORTED",
-            Self::ExtensionLimitExceeded => "EXTENSION_LIMIT_EXCEEDED",
-            Self::ExtensionRollbackUnavailable => "EXTENSION_ROLLBACK_UNAVAILABLE",
-            Self::ExtensionSignatureMismatch => "EXTENSION_SIGNATURE_MISMATCH",
         }
     }
 }
@@ -139,11 +109,6 @@ pub const TODAS: &[NbError] = &[
     NbError::Cancelled,
     NbError::StorageBudgetReached,
     NbError::Internal,
-    NbError::ExtensionManifestInvalid,
-    NbError::ExtensionApiUnsupported,
-    NbError::ExtensionLimitExceeded,
-    NbError::ExtensionRollbackUnavailable,
-    NbError::ExtensionSignatureMismatch,
 ];
 
 /// Escribe la lista de códigos canónicos que consume la capa de traducción.
@@ -240,11 +205,6 @@ mod tests {
             NbError::Cancelled => "CANCELLED",
             NbError::StorageBudgetReached => "STORAGE_BUDGET_REACHED",
             NbError::Internal => "INTERNAL",
-            NbError::ExtensionManifestInvalid => "EXTENSION_MANIFEST_INVALID",
-            NbError::ExtensionApiUnsupported => "EXTENSION_API_UNSUPPORTED",
-            NbError::ExtensionLimitExceeded => "EXTENSION_LIMIT_EXCEEDED",
-            NbError::ExtensionRollbackUnavailable => "EXTENSION_ROLLBACK_UNAVAILABLE",
-            NbError::ExtensionSignatureMismatch => "EXTENSION_SIGNATURE_MISMATCH",
         }
     }
 
@@ -252,32 +212,10 @@ mod tests {
     /// cambio es incompatible y necesita entrada en el registro de versionado.
     #[test]
     fn los_codigos_son_estables() {
-        // Trece: la salida de red trajo tres situaciones que el
-        // frontend tiene que distinguir para poder hacer algo distinto con cada
-        // una. Reutilizar códigos existentes habría sido mentir: "no está
-        // disponible" y "hace falta que lo autorices" piden acciones opuestas.
-        //
-        // Diecisiete, por el mismo criterio: un manifiesto
-        // inválido, una API que no se habla, un límite agotado y una reversión
-        // sin destino piden cuatro acciones distintas, y ninguna es la de los
-        // trece anteriores. "Permiso denegado" no entra: `CONSENT_REQUIRED` ya
-        // dice eso, y duplicarlo obligaría a distinguir lo que no se distingue.
-        //
-        // Dieciocho. Que una actualización no la firme quien firmó
-        // lo instalado no es "no tienes permiso" ni "el manifiesto está mal": lo
-        // que hay que decirle a quien lo ve es que **esto no es una versión
-        // nueva de lo que tiene**, venga de donde venga, y esa frase no la
-        // permite ninguno de los diecisiete anteriores.
-        // Diecinueve. Preparar un audiolibro puede no caber en el
-        // presupuesto de lo derivado, y eso no es "el almacenamiento falló" ni
-        // "lo cancelaste": el disco responde y nadie canceló nada. Lo que hay que
-        // ofrecer -liberar sitio, o subir el tope en Ajustes- no lo permite decir
-        // ninguno de los dieciocho anteriores. El código es el mismo nombre con
-        // que el indexador publica su pausa, y una prueba de
-        // `search` lo ata para que no puedan separarse.
+        // La retirada de complementos no renombra ni reutiliza los códigos del núcleo.
         assert_eq!(
             TODAS.len(),
-            19,
+            14,
             "hay una variante de NbError fuera de la lista de la prueba"
         );
 

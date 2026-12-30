@@ -5,7 +5,10 @@
 // paginar, situar un Locator por su cita, avisar por dónde se va y qué se
 // selecciona, y pintar las marcas.
 
-const String kLectorHtml = r'''<!doctype html>
+import 'hueco_js.dart';
+
+const String kLectorHtml =
+    r'''<!doctype html>
 <html><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -23,8 +26,13 @@ body.paginado #marco { overflow:hidden; }
   font-family:var(--fuente); font-size:var(--tam); line-height:var(--interlineado);
   text-align:var(--alinear); hyphens:auto; -webkit-hyphens:auto; word-wrap:break-word; }
 body.paginado #lienzo { height:100%; column-fill:auto; }
-#lienzo img, #lienzo svg { max-width:100%; height:auto; break-inside:avoid; }
-body.paginado #lienzo img { max-height:calc(100vh - 80px); object-fit:contain; }
+#cola { display:none; position:absolute; top:0; width:1px; height:1px; }
+body.paginado #cola { display:block; }
+#lienzo img, #lienzo svg { max-width:min(100%, calc(var(--imagen-ancho, 100%) - var(--metida, 0px))); height:auto; break-inside:avoid; }
+#lienzo img { max-height:var(--imagen-alto, none); object-fit:contain; }
+#lienzo figure { margin:20px 0; text-align:center; }
+#lienzo figcaption { font-size:.85em; line-height:1.45; text-align:center; opacity:.8; }
+body.paginado #lienzo img { max-height:var(--imagen-alto, calc(100vh - 80px)); }
 #lienzo h1, #lienzo h2, #lienzo h3 { line-height:1.25; text-align:left; }
 #lienzo a { color:inherit; }
 /* Los colores del libro no mandan sobre los de la lectura: un texto negro
@@ -39,9 +47,13 @@ mark.nb { background:color-mix(in srgb, var(--acento) 32%, transparent); color:i
 mark.nb.subrayado { background:none; text-decoration:underline; text-decoration-color:var(--acento);
   text-decoration-thickness:2px; text-underline-offset:3px; }
 mark.nb.nota { border-bottom:2px dotted var(--acento); }
+::highlight(voz) { background-color:color-mix(in srgb, var(--acento) 26%, transparent); }
 ::selection { background:color-mix(in srgb, var(--acento) 40%, transparent); }
 </style></head>
-<body><div id="marco"><div id="lienzo"></div></div>
+<body><div id="marco"><div id="lienzo"></div><div id="cola"></div></div>
+<script>''' +
+    kHuecoJs +
+    r'''</script>
 <script>
 (function () {
   const ANCLABLES = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, dd, dt, figcaption, td, th';
@@ -53,6 +65,10 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
   // Un destino que llegó antes de que la vista tuviera tamaño: con ancho cero
   // no hay páginas que contar, y se aplica en cuanto lo tiene.
   let destinoPendiente = null;
+  // Lo que se aparta en una esquina para el narrador. Con menos de ocho letras al lado,
+  // en una pantalla estrecha, el texto pasa por debajo.
+  const hueco = new HuecoEnElTexto(marco, lienzo, 8);
+  let esquina = null;
 
   function enviar(m) { try { NB.postMessage(JSON.stringify(m)); } catch (e) {} }
   // Los bloques que no envuelven a otros: un diario dentro de una cita se
@@ -60,11 +76,18 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
   function hojas() {
     return Array.from(lienzo.querySelectorAll(ANCLABLES)).filter(b => !b.querySelector(ANCLABLES));
   }
-  function normal(t) { return (t || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 
   function ancho() { return marco.clientWidth; }
   function paginas() { return paginado ? Math.max(1, Math.round(lienzo.scrollWidth / ancho())) : 1; }
   function paginaActual() { return paginado ? Math.round(marco.scrollLeft / ancho()) : 0; }
+
+  // El margen derecho de la última columna no cuenta para el desplazamiento, y sin él la
+  // última página no llega a su sitio: una señal al final de todo lo completa.
+  const cola = document.getElementById('cola');
+  function completar() {
+    if (!paginado || ancho() === 0) return;
+    cola.style.left = Math.ceil((lienzo.scrollWidth - 1) / ancho()) * ancho() - 1 + 'px';
+  }
 
   // Cada página mide exactamente el ancho de la vista: la columna es el ancho
   // menos los dos márgenes y el hueco entre columnas es esos dos márgenes, así
@@ -84,7 +107,7 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
       if (b.querySelector(ANCLABLES)) continue;
       const c = b.getBoundingClientRect();
       const dentro = paginado ? (c.left >= m.left - 1 && c.left < m.right && c.width > 0)
-                              : (c.bottom > m.top && c.top < m.bottom);
+                              : seLee(c, m.top, m.bottom);
       if (dentro && (b.textContent || '').trim().length >= 8) return b;
     }
     return null;
@@ -96,12 +119,36 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
     return h <= 0 ? 0 : marco.scrollTop / h;
   }
 
+  // Con el final del capítulo en pantalla, arriba queda un párrafo de unos cuantos antes, y
+  // un libro leído hasta la última línea no llegaba a terminado: ahí cuenta el último.
+  function llegoAlFinal() {
+    if (paginado) return paginaActual() >= paginas() - 1;
+    return marco.scrollTop + marco.clientHeight >= marco.scrollHeight - 2;
+  }
+  function ultimoBloque() {
+    return hojas().reverse().find(b => (b.textContent || '').trim().length >= 8) || null;
+  }
+
+  // Lo que se estaba leyendo y dónde quedó en la vista. Al girar el teléfono, la página que
+  // lo contiene empieza antes: sin guardarlo, cada giro llevaría un poco más atrás.
+  let leido = null;
+  let medidas = null;
+  function donde() { return Math.round(paginado ? marco.scrollLeft : marco.scrollTop); }
+
   function publicar() {
-    const b = primerBloqueVisible();
-    enviar({ tipo: 'posicion', cita: b ? b.textContent.trim().slice(0, 400) : null,
+    const alFinal = llegoAlFinal();
+    if (!leido || leido.en !== donde()) {
+      const b = (alFinal && ultimoBloque()) || primerBloqueVisible();
+      leido = { cita: b ? b.textContent.trim().slice(0, 400) : null, progresion: progresion(), en: donde() };
+    }
+    enviar({ tipo: 'posicion', alFinal, cita: leido.cita,
              progresion: progresion(), pagina: paginaActual(), paginas: paginas() });
   }
-  function alMoverse() { clearTimeout(reposo); reposo = setTimeout(publicar, 300); }
+  function alMoverse() {
+    hueco.mover();
+    clearTimeout(reposo);
+    reposo = setTimeout(() => { hueco.asentar(); publicar(); }, 300);
+  }
   marco.addEventListener('scroll', alMoverse, { passive: true });
 
   // Las imágenes cambian la altura al cargar: se vuelve a situar cuando llegan.
@@ -117,8 +164,92 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
     setTimeout(terminar, 600);
   }
 
+  // --- La voz ---
+  // El texto del capítulo de corrido y dónde está cada carácter, sin espacios: lo que
+  // se dice y lo que se ve no siempre los llevan igual.
+  let hilo = null, cursor = 0;
+  // Lo que suena: dónde empieza, cuánto mide, por dónde va y si la página lo sigue.
+  let voz = null;
+  const HUECOS = /[\s\u00ad\u200b-\u200d\u2060\ufeff]+/g;
+  function plegar(t) { return (t || '').replace(HUECOS, ''); }
+  function elHilo() {
+    if (hilo) return hilo;
+    const pos = []; const trozos = [];
+    const w = document.createTreeWalker(lienzo, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const n = w.currentNode, d = n.data;
+      for (let k = 0; k < d.length; k++) {
+        if (!/[\s\u00ad\u200b-\u200d\u2060\ufeff]/.test(d[k])) { trozos.push(d[k]); pos.push([n, k]); }
+      }
+    }
+    return hilo = { comp: trozos.join(''), pos };
+  }
+  function pintarVoz() {
+    if (!window.Highlight || !CSS.highlights) return;
+    if (!voz) { CSS.highlights.delete('voz'); return; }
+    const p = elHilo().pos, r = document.createRange();
+    const [a, i] = p[voz.i], [b, j] = p[voz.i + voz.n - 1];
+    r.setStart(a, i); r.setEnd(b, j + 1);
+    CSS.highlights.set('voz', new Highlight(r));
+  }
+  function cajaDe(k) {
+    const [n, i] = elHilo().pos[k], r = document.createRange();
+    r.setStart(n, i); r.setEnd(n, i + 1);
+    return r.getBoundingClientRect();
+  }
+  function hojaDe(k) {
+    return Math.floor((cajaDe(k).left - lienzo.getBoundingClientRect().left) / ancho());
+  }
+  // Si lo que sonaba no está a la vista, es que alguien se fue a mirar otra página: la
+  // voz sigue y la página se queda donde la dejó.
+  function aLaVista(k) {
+    if (paginado) return hojaDe(k) === (destinoPagina ?? paginaActual());
+    if (Date.now() < voz.yendo) return true;
+    const c = cajaDe(k), m = marco.getBoundingClientRect();
+    return c.bottom > m.top && c.top < m.bottom;
+  }
+  const suave = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  function llevarA(k) {
+    if (paginado) {
+      const h = hojaDe(k);
+      if (h !== (destinoPagina ?? paginaActual())) window.nb.pagina(h - (destinoPagina ?? paginaActual()));
+      return;
+    }
+    const c = cajaDe(k), m = marco.getBoundingClientRect(), alto = marco.clientHeight;
+    if (c.top >= m.top && c.bottom <= m.bottom - alto * 0.2) return;
+    voz.yendo = Date.now() + 700;
+    marco.scrollBy({ top: hueco.distancia(() => cajaDe(k), alto * 0.2), behavior: suave });
+  }
+
   let carga = 0;
   window.nb = {
+    // Desde lo que se ve, y sin nada sonando todavía.
+    empezarVoz() {
+      const b = primerBloqueVisible();
+      voz = null; pintarVoz();
+      cursor = b ? Math.max(0, elHilo().pos.findIndex(p => b.contains(p[0]))) : 0;
+    },
+    decir(frase) {
+      const h = elHilo(), o = plegar(frase);
+      if (!o || ancho() === 0) return;
+      let i = h.comp.indexOf(o, cursor);
+      if (i < 0) i = h.comp.indexOf(o);
+      if (i < 0) return;
+      const sigue = !voz || aLaVista(voz.va);
+      voz = { i, n: o.length, va: i, sigue, yendo: voz ? voz.yendo : 0 };
+      cursor = i + o.length;
+      pintarVoz();
+      if (sigue) llevarA(i);
+    },
+    // Por dónde va la frase, de 0 a 1: una que cruza de página la pasa a tiempo.
+    vozVa(p) {
+      if (!voz || ancho() === 0) return;
+      const k = voz.i + Math.min(voz.n - 1, Math.floor(p * voz.n));
+      voz.sigue = aLaVista(voz.va);
+      voz.va = k;
+      if (voz.sigue) llevarA(k);
+    },
+    callar() { voz = null; pintarVoz(); },
     estilo(o) {
       const r = document.documentElement.style;
       r.setProperty('--fondo', o.fondo); r.setProperty('--texto', o.texto);
@@ -128,44 +259,59 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
       paginado = !!o.paginado;
       document.body.classList.toggle('paginado', paginado);
       ajustarColumnas();
+      hueco.poner(esquina, paginado);
+      // Con otra letra las páginas se reparten de nuevo; un color no mueve nada.
+      const antes = medidas;
+      medidas = JSON.stringify([o.tam, o.interlineado, o.margen, o.fuente, o.justificar, o.paginado]);
+      if (leido && antes !== medidas) window.nb.situar(leido, true);
+    },
+    // La esquina que ocupa el narrador, en píxeles de la vista, o nada.
+    hueco(h) {
+      const cambia = JSON.stringify(h) !== JSON.stringify(esquina);
+      esquina = h;
+      hueco.poner(h, paginado);
+      completar();
+      if (leido && cambia) window.nb.situar(leido, true);
+      if (voz && voz.sigue) llevarA(voz.va);
     },
     cargar(html, destino) {
+      hueco.poner(null, paginado);
       lienzo.innerHTML = html;
+      hilo = null; voz = null; cursor = 0; leido = null; pintarVoz();
       marco.scrollTop = 0; marco.scrollLeft = 0;
       ajustarColumnas();
       const actual = ++carga;
-      trasImagenes(() => { if (actual === carga) window.nb.situar(destino); });
+      trasImagenes(() => {
+        if (actual !== carga) return;
+        hueco.poner(esquina, paginado);
+        window.nb.situar(destino);
+      });
     },
-    situar(d) {
+    // Con `quedarse`, lo que se lee sigue siendo lo de antes aunque la página empiece antes.
+    situar(d, quedarse) {
       d = d || {};
       if (ancho() === 0) { destinoPendiente = d; return; }
       destinoPendiente = null;
-      const cita = normal(d.cita);
-      let destino = null;
-      if (cita.length >= 4) {
-        const bloques = hojas();
-        let mejor = Infinity;
-        bloques.forEach((b, i) => {
-          const t = normal(b.textContent);
-          if (!(t.startsWith(cita.slice(0, 120)) || (cita.startsWith(t.slice(0, 40)) && t.length >= 8))) return;
-          const dist = Math.abs(i / bloques.length - (d.progresion || 0));
-          if (dist < mejor) { mejor = dist; destino = b; }
-        });
-      }
+      hueco.asentar();
+      completar();
+      const bloques = hojas();
+      const destino =
+        bloques[parrafoDe(bloques.map((b) => b.textContent || ''), d.cita || '', d.progresion || 0)];
       if (destino) {
         if (paginado) {
           const x = destino.getBoundingClientRect().left - lienzo.getBoundingClientRect().left;
           marco.scrollLeft = Math.floor(x / ancho()) * ancho();
         } else {
-          marco.scrollTop = destino.offsetTop - 12;
+          hueco.llevar(() => destino.getBoundingClientRect(), 12);
         }
       } else if (d.alFinal) {
         if (paginado) marco.scrollLeft = (paginas() - 1) * ancho();
-        else marco.scrollTop = marco.scrollHeight;
+        else { marco.scrollTop = marco.scrollHeight; hueco.mover(); }
       } else if (d.progresion > 0) {
         if (paginado) marco.scrollLeft = Math.round(d.progresion * (paginas() - 1)) * ancho();
         else marco.scrollTop = d.progresion * (marco.scrollHeight - marco.clientHeight);
       }
+      leido = quedarse ? { cita: d.cita || null, progresion: d.progresion || 0, en: donde() } : null;
       publicar();
     },
     // Pasa página dentro del capítulo. Devuelve si quedaba página.
@@ -176,14 +322,14 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
         const n = (destinoPagina ?? paginaActual()) + dir;
         if (n < 0 || n >= paginas()) return false;
         destinoPagina = n;
-        marco.scrollTo({ left: n * ancho(), behavior: 'smooth' });
+        marco.scrollTo({ left: n * ancho(), behavior: suave });
         clearTimeout(finDePaso);
         finDePaso = setTimeout(() => { destinoPagina = null; }, 450);
         alMoverse();
         return true;
       }
       const antes = marco.scrollTop;
-      marco.scrollBy({ top: dir * marco.clientHeight * 0.9, behavior: 'smooth' });
+      marco.scrollBy({ top: dir * marco.clientHeight * 0.9, behavior: suave });
       const lim = marco.scrollHeight - marco.clientHeight;
       return dir > 0 ? antes < lim - 2 : antes > 2;
     },
@@ -198,7 +344,7 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
       const b = primerBloqueVisible();
       const todos = hojas();
       const i = b ? todos.indexOf(b) : 0;
-      return todos.slice(Math.max(0, i)).map(x => x.textContent.trim()).filter(t => t).join('\n');
+      return todos.slice(Math.max(0, i)).map(x => x.textContent.replace(/\s+/g, ' ').trim()).filter(t => t).join('\n');
     },
     marcar(lista) {
       lienzo.querySelectorAll('mark.nb').forEach(m => {
@@ -206,6 +352,8 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
       });
       lienzo.normalize();
       for (const a of lista) marcarUna(a);
+      // El texto es el mismo, pero sus nodos ya no.
+      hilo = null; pintarVoz();
     },
     soltarSeleccion() { const s = window.getSelection(); if (s) s.removeAllRanges(); }
   };
@@ -217,7 +365,6 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
   function marcarUna(a) {
     // Fuera también los caracteres invisibles que algunos libros ponen entre
     // palabras: el Locator y la página no siempre los conservan igual.
-    const plegar = t => (t || '').replace(/[\s\u00ad\u200b-\u200d\u2060\ufeff]+/g, '');
     const objetivo = plegar(a.cita);
     if (objetivo.length < 2) return;
     const antes = plegar(a.antes);
@@ -295,7 +442,15 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
   function avisarSeleccion() {
     const s = window.getSelection();
     const t = s ? s.toString().replace(/\s+/g, ' ').trim() : '';
-    enviar({ tipo: 'seleccion', texto: t });
+    let antes = '';
+    if (t && s.rangeCount) {
+      // Lo de delante dice cuál es, si la palabra se repite en la página.
+      const elegido = s.getRangeAt(0), previo = document.createRange();
+      previo.selectNodeContents(lienzo);
+      previo.setEnd(elegido.startContainer, elegido.startOffset);
+      antes = previo.toString().slice(-80);
+    }
+    enviar({ tipo: 'seleccion', texto: t, antes });
   }
 
   document.addEventListener('contextmenu', e => e.preventDefault());
@@ -357,9 +512,12 @@ mark.nb.nota { border-bottom:2px dotted var(--acento); }
   }, { passive: true });
 
   window.addEventListener('resize', () => {
-    const d = destinoPendiente || { progresion: progresion() };
+    // Aquí la vista ya mide otra cosa: por dónde se iba se sabe de antes, no se calcula.
+    const d = destinoPendiente || leido || { progresion: progresion() };
     ajustarColumnas();
-    window.nb.situar(d);
+    hueco.rehacer();
+    window.nb.situar(d, d === leido);
+    if (voz && voz.sigue) llevarA(voz.va);
   });
   enviar({ tipo: 'listo' });
 })();

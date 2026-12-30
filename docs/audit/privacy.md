@@ -6,7 +6,7 @@
 
 | Destino | Qué se envía | Cuándo |
 |---|---|---|
-| El PC emparejado | Nombre y plataforma del teléfono al emparejar; la selección; anotaciones, posiciones, sesiones, repasos y notas de los libros del PC; peticiones de catálogo, archivos, portadas, búsqueda y órdenes de Leer en el PC | Al emparejar, sincronizar, descargar, buscar o usar el mando |
+| El PC emparejado | Nombre y plataforma del teléfono al emparejar; la selección; anotaciones, posiciones, sesiones, tarjetas propias, repasos, correcciones de nombres, notas de los libros del PC y por dónde va cada audiolibro; peticiones de catálogo, archivos, portadas, búsqueda y órdenes de Leer en el PC | Al emparejar, sincronizar, descargar, buscar o usar el mando |
 | `api.github.com` y `github.com` | Una petición anónima por la última publicación y la descarga del APK | Solo al pulsar "Buscar actualizaciones" o "Instalar" (Android) |
 | Wikidata y Wikimedia Commons | El nombre de cada autor de la biblioteca, una vez, y la descarga de su foto | Solo con "Fotos de autores" encendido en Configuración (apagado de fábrica); ver [ADR-012](../adr/012-author-photos.md) |
 
@@ -24,7 +24,9 @@ externa: un libro no puede llamar a la red.
 ## Qué se guarda en el teléfono
 
 Fichas y portadas de lo elegido, las fotos de autores si se pidieron, archivos descargados, la caché de leer sin descargar, anotaciones, posiciones,
-sesiones, vocabulario, tarjetas, repasos, notas y preferencias, en la carpeta privada de la app. El `device_token`,
+sesiones, vocabulario, tarjetas, repasos, notas y preferencias, en la carpeta privada de la app. Lo que enseñan los
+widgets (título, autoría, capítulo, avance y la ruta de la portada) se guarda también ahí; en la pantalla de inicio se
+ve solo si la persona los pone. El `device_token`,
 la huella del certificado y la dirección del PC, en el llavero del sistema. Desinstalar la app lo borra todo.
 
 ## Permisos
@@ -34,4 +36,5 @@ la huella del certificado y la dirección del PC, en el llavero del sistema. Des
 | Red y estado de la red | Hablar con el PC y, a petición, con GitHub y Wikimedia |
 | Multidifusión Wi-Fi | Encontrar el PC por mDNS |
 | Cámara | Escanear el QR, solo mientras la pantalla de emparejar está abierta |
+| Servicio en primer plano y mantener activo | Que un audiolibro siga sonando con la pantalla apagada; solo mientras suena |
 | Instalar paquetes | Instalar la actualización que la persona pidió (Android) |

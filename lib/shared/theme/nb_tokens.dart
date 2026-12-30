@@ -16,23 +16,6 @@ abstract final class NbSpace {
   static const double bottomInset = 112;
 }
 
-/// Radios de esquina estándar; en Modo Papel, más contenidos.
-abstract final class NbRadius {
-  static const double card = 18;
-  static const double tile = 14;
-  static const double control = 12;
-  static const double pill = 999;
-
-  static const double flatCard = 14;
-  static const double flatTile = 10;
-  static const double flatControl = 8;
-
-  static double cardOf({required bool papel}) => papel ? flatCard : card;
-  static double tileOf({required bool papel}) => papel ? flatTile : tile;
-  static double controlOf({required bool papel}) =>
-      papel ? flatControl : control;
-}
-
 /// Duraciones y curvas de transición; respetan el movimiento reducido.
 abstract final class NbMotion {
   static const Duration press = Duration(milliseconds: 110);

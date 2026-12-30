@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La barra de avance: el widget fija el nivel (0 a 10000) y la tiñe con el acento. -->
+<clip xmlns:android="http://schemas.android.com/apk/res/android"
+    android:clipOrientation="horizontal"
+    android:drawable="@drawable/widget_forma_pastilla"
+    android:gravity="start" />

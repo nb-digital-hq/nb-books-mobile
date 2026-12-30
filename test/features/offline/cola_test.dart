@@ -30,6 +30,7 @@ Edicion _libro(String id) => Edicion(
   tipo: 'epub',
   origen: 'pc',
   anadidaEn: '',
+  nombres: '[]',
 );
 
 void main() {

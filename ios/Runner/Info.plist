@@ -7,12 +7,18 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>La cámara solo se usa para escanear el código de emparejamiento con NB Books en tu ordenador.</string>
+	<string>NB Books usa la cámara solo para escanear el código de emparejamiento con tu ordenador.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>NB Books busca tu ordenador en la red local para sincronizar libros y progreso, sin pasar por internet.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_nbbooks._tcp</string>
+	</array>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>es</string>
+		<string>en</string>
+		<string>pt</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>NB Books</string>
@@ -34,6 +40,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
