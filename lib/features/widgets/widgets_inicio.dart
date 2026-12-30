@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -183,8 +184,31 @@ class WidgetsDeInicio {
         fireImmediately: true,
       );
     // Lo que se pulsó en el widget con la app cerrada, que es lo que la arrancó.
-    final String? orden = await _llamar<String>('ordenPendiente');
+    final String? orden = await _ordenPendiente();
     if (orden != null) await mandar(orden);
+  }
+
+  /// Si la app la arrancaron unos auriculares, el canal llega un momento después que
+  /// Dart: se espera, y entonces se repite lo que los widgets no recibieron.
+  Future<String?> _ordenPendiente() async {
+    for (int intento = 0; ; intento++) {
+      try {
+        final String? orden = await _canal.invokeMethod<String>(
+          'ordenPendiente',
+        );
+        if (intento > 0) {
+          _publicar('lectura', _ref.read(lecturaDeWidgetProvider));
+          _publicar('escucha', _ref.read(escuchaDeWidgetProvider));
+          _tema(nbThemeByKey(_ref.read(themeControllerProvider)).colors);
+        }
+        return orden;
+      } on PlatformException {
+        return null;
+      } on MissingPluginException {
+        if (!Platform.isAndroid || intento >= 10) return null;
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    }
   }
 
   /// Obedece un botón del widget. Sin nada abierto, abre lo que el widget enseña.

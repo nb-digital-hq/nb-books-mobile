@@ -276,6 +276,25 @@ class SyncRepository {
     ];
   }
 
+  /// El índice de un libro que está en el PC y no aquí. Vacío si el PC es anterior a la
+  /// 1.1.1, que no lo ofrece, o no contesta a tiempo.
+  Future<List<EntradaDelIndice>> indiceDelPc(
+    PairedPc pc,
+    String edicion,
+  ) async {
+    try {
+      final Response<dynamic> r = await dioFor(pc).get<dynamic>(
+        '/api/v1/indice/$edicion',
+        options: Options(receiveTimeout: const Duration(seconds: 6)),
+      );
+      return aplanarIndice(
+        (r.data as Map<String, dynamic>)['entradas'] as List<dynamic>,
+      );
+    } on DioException {
+      return const <EntradaDelIndice>[];
+    }
+  }
+
   // --- Sincronización ------------------------------------------------------
 
   /// Sube lo pendiente y baja lo que cambió. Primero se sube: así el manifiesto

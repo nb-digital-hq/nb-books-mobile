@@ -8,6 +8,7 @@ import android.os.Looper
 import com.nbbooks.nb_books_mobile.IconoDeLaApp
 import com.ryanheise.audioservice.AudioServicePlugin
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
 
 /**
@@ -23,6 +24,17 @@ object CanalDeWidgets {
     private var motor: FlutterEngine? = null
     private var escuchando = false
     private var pendiente: String? = null
+
+    /** Si a este proceso lo arrancaron unos auriculares, se une a su motor en cuanto exista. */
+    fun vigilar(contexto: Context) {
+        val principal = Handler(Looper.getMainLooper())
+        for (ms in longArrayOf(250, 1_000, 3_000, 8_000)) {
+            principal.postDelayed({
+                FlutterEngineCache.getInstance().get(AudioServicePlugin.getFlutterEngineId())
+                    ?.let { conectar(contexto, it) }
+            }, ms)
+        }
+    }
 
     fun conectar(contexto: Context, nuevo: FlutterEngine) {
         if (motor === nuevo) return

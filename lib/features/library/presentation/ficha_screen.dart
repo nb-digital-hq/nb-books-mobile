@@ -402,7 +402,11 @@ class _Cabecera extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: IconButton(
-                  icon: Icon(AppIcons.back, color: c.text),
+                  icon: Icon(
+                    AppIcons.back,
+                    color: c.text,
+                    semanticLabel: tr('Volver'),
+                  ),
                   onPressed: () =>
                       context.canPop() ? context.pop() : context.go('/inicio'),
                 ),

@@ -49,6 +49,22 @@ class EntradaDelIndice {
   final int nivel;
 }
 
+/// El árbol del índice, del motor o del PC, aplanado en orden de lectura.
+List<EntradaDelIndice> aplanarIndice(
+  List<dynamic> entradas, [
+  int nivel = 0,
+]) => <EntradaDelIndice>[
+  for (final Map<String, dynamic> m
+      in entradas.cast<Map<String, dynamic>>()) ...<EntradaDelIndice>[
+    EntradaDelIndice(
+      m['title'] as String? ?? '',
+      m['locator'] as Map<String, dynamic>,
+      nivel,
+    ),
+    ...aplanarIndice(m['children'] as List<dynamic>? ?? <dynamic>[], nivel + 1),
+  ],
+];
+
 /// Lo que pinta una posición: marcado saneado o la imagen de una página.
 sealed class Pintado {
   const Pintado();
@@ -100,30 +116,13 @@ abstract final class Motor {
     final Map<String, dynamic> a = _objeto(
       await nativo.abrir(ruta: ruta, tipo: tipo),
     );
-    final List<EntradaDelIndice> indice = <EntradaDelIndice>[];
-    void aplanar(List<dynamic> entradas, int nivel) {
-      for (final dynamic e in entradas) {
-        final Map<String, dynamic> m = e as Map<String, dynamic>;
-        indice.add(
-          EntradaDelIndice(
-            m['title'] as String? ?? '',
-            m['locator'] as Map<String, dynamic>,
-            nivel,
-          ),
-        );
-        aplanar(m['children'] as List<dynamic>? ?? <dynamic>[], nivel + 1);
-      }
-    }
-
-    aplanar(
-      (a['navigation'] as Map<String, dynamic>)['entries'] as List<dynamic>,
-      0,
-    );
     return Apertura(
       id: BigInt.from(a['id'] as int),
       mediaType: a['mediaType'] as String,
       capacidades: a['capabilities'] as Map<String, dynamic>,
-      indice: indice,
+      indice: aplanarIndice(
+        (a['navigation'] as Map<String, dynamic>)['entries'] as List<dynamic>,
+      ),
       lomo: (a['spine'] as List<dynamic>?)?.cast<String>(),
     );
   });

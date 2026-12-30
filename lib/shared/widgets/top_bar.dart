@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/i18n.dart';
 import '../theme/nb_colors.dart';
 import '../theme/nb_theme.dart';
 import '../util/responsive.dart';
@@ -51,29 +52,34 @@ class TopBar extends StatelessWidget {
           children: <Widget>[
             GestureDetector(
               onTap: onProfile,
-              child: Container(
-                width: avatar,
-                height: avatar,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.bg3,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: c.line2, width: 1.5),
-                  image: avatarFoto != null
-                      ? DecorationImage(image: avatarFoto!, fit: BoxFit.cover)
-                      : null,
-                ),
-                child: avatarFoto != null
-                    ? null
-                    : Text(
-                        avatarInicial,
-                        style: TextStyle(
-                          fontFamily: NbFonts.display,
-                          fontSize: 15 * scale,
-                          fontWeight: FontWeight.w800,
-                          color: c.accent,
+              child: Semantics(
+                button: true,
+                label: tr('Perfil'),
+                excludeSemantics: true,
+                child: Container(
+                  width: avatar,
+                  height: avatar,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.bg3,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.line2, width: 1.5),
+                    image: avatarFoto != null
+                        ? DecorationImage(image: avatarFoto!, fit: BoxFit.cover)
+                        : null,
+                  ),
+                  child: avatarFoto != null
+                      ? null
+                      : Text(
+                          avatarInicial,
+                          style: TextStyle(
+                            fontFamily: NbFonts.display,
+                            fontSize: 15 * scale,
+                            fontWeight: FontWeight.w800,
+                            color: c.accent,
+                          ),
                         ),
-                      ),
+                ),
               ),
             ),
             const SizedBox(width: 12),

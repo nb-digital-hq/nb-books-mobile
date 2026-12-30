@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import 'package:nb_books_mobile/data/db/database.dart';
 import 'package:nb_books_mobile/features/read_on_pc/mando_screen.dart';
 import 'package:nb_books_mobile/features/sync/application/sync_controller.dart';
 import 'package:nb_books_mobile/shared/theme/nb_theme.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 /// Un PC emparejado que no contesta hasta que la prueba lo dice.
 class _SyncSinRespuesta extends SyncController {
@@ -29,6 +31,45 @@ class _SyncSinRespuesta extends SyncController {
 
   @override
   Future<PairedPc?> pcAlcanzable() => respuesta.future;
+}
+
+/// Un canal que la prueba maneja: lo que manda el PC y lo que le llega.
+class _Canal extends Fake implements WebSocketChannel {
+  final StreamController<dynamic> delPc = StreamController<dynamic>();
+  final List<String> ordenes = <String>[];
+
+  @override
+  Future<void> get ready async {}
+
+  @override
+  Stream<dynamic> get stream => delPc.stream;
+
+  @override
+  late final WebSocketSink sink = _Sumidero(ordenes);
+}
+
+class _Sumidero extends Fake implements WebSocketSink {
+  _Sumidero(this.ordenes);
+  final List<String> ordenes;
+
+  @override
+  void add(dynamic m) => ordenes.add(
+    (jsonDecode(m as String) as Map<String, dynamic>)['tipo'] as String,
+  );
+
+  @override
+  Future<void> close([int? codigo, String? motivo]) async {}
+}
+
+class _SyncConPc extends _SyncSinRespuesta {
+  @override
+  Future<PairedPc?> pcAlcanzable() async => const PairedPc(
+    deviceToken: 'prueba',
+    fingerprint: 'huella',
+    host: '127.0.0.1',
+    port: 47830,
+    nombre: 'PC de prueba',
+  );
 }
 
 /// Los ajustes, en memoria.
@@ -146,5 +187,71 @@ void main() {
     await tester.pumpWidget(mando(db));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Activar la vibración'), findsOneWidget);
+  });
+
+  testWidgets('tras un corte vuelve solo y sigue donde va el PC', (
+    WidgetTester tester,
+  ) async {
+    final List<_Canal> canales = <_Canal>[];
+    bool hayPc = true;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          syncProvider.overrideWith(_SyncConPc.new),
+          databaseProvider.overrideWithValue(_Preferencias()),
+          abrirCanalProvider.overrideWithValue((
+            Uri url, {
+            required String fingerprint,
+            required String token,
+          }) {
+            if (!hayPc) throw Exception('sin PC');
+            canales.add(_Canal());
+            return canales.last;
+          }),
+        ],
+        child: MaterialApp(
+          theme: NbTheme.build(kNbThemes.first.key),
+          home: const MandoScreen(abrir: 'libro'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(canales.single.ordenes, <String>['abrir']);
+    canales.last.delPc.add(
+      jsonEncode(<String, dynamic>{
+        'tipo': 'estado',
+        'estado': <String, dynamic>{'edicion': 'libro', 'titulo': 'Dracula'},
+      }),
+    );
+    await tester.pump();
+
+    // La pantalla se apagó y el sistema cortó: ni aviso ni botón, y vuelve.
+    unawaited(canales.last.delPc.close());
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Conectando con el PC…'), findsOneWidget);
+    expect(find.text('Reintentar'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(canales, hasLength(2));
+    expect(find.text('Conectando con el PC…'), findsNothing);
+    // No se vuelve a abrir el libro: el PC ya va por otro sitio.
+    expect(canales.last.ordenes, isEmpty);
+
+    // Si el PC se cerró de verdad, al final lo dice y se puede reintentar.
+    hayPc = false;
+    unawaited(canales.last.delPc.close());
+    for (int k = 0; k < 10; k++) {
+      await tester.pump(const Duration(seconds: 8));
+    }
+    expect(find.text('Reintentar'), findsOneWidget);
+    hayPc = true;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pump();
+    await tester.pump();
+    expect(canales, hasLength(3));
+    expect(find.text('Reintentar'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 }

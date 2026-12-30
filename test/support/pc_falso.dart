@@ -16,6 +16,9 @@ class PcFalso implements HttpClientAdapter {
   Future<List<String>> Function()? alSubir;
   ResponseBody? archivo;
 
+  /// Un PC anterior a la 1.1.1, que no da el índice de un libro.
+  bool sinIndice = false;
+
   final List<Map<String, dynamic>> envios = <Map<String, dynamic>>[];
 
   static const PairedPc pc = PairedPc(
@@ -43,6 +46,11 @@ class PcFalso implements HttpClientAdapter {
     if (o.path.startsWith('/api/v1/archivo/') && archivo != null) {
       return archivo!;
     }
+    if (o.path.startsWith('/api/v1/indice/')) {
+      return sinIndice
+          ? ResponseBody.fromString('', 404)
+          : _json(grabada('indice'));
+    }
     Object cuerpo;
     switch (o.path) {
       case '/api/v1/manifest':
@@ -57,14 +65,16 @@ class PcFalso implements HttpClientAdapter {
       default:
         cuerpo = grabada(o.path.split('/').last);
     }
-    return ResponseBody.fromString(
-      jsonEncode(cuerpo),
-      200,
-      headers: <String, List<String>>{
-        Headers.contentTypeHeader: <String>[Headers.jsonContentType],
-      },
-    );
+    return _json(cuerpo);
   }
+
+  static ResponseBody _json(Object cuerpo) => ResponseBody.fromString(
+    jsonEncode(cuerpo),
+    200,
+    headers: <String, List<String>>{
+      Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+    },
+  );
 
   @override
   void close({bool force = false}) {}

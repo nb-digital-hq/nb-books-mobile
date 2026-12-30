@@ -10,6 +10,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import com.nbbooks.nb_books_mobile.widget.CanalDeWidgets
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -33,7 +34,11 @@ import java.io.File
  */
 class SuitePuente : ContentProvider() {
 
-    override fun onCreate(): Boolean = true
+    // Se crea con el proceso, lo arranque quien lo arranque.
+    override fun onCreate(): Boolean {
+        context?.let { CanalDeWidgets.vigilar(it) }
+        return true
+    }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val c = context ?: return error("SUITE_NO_CONTEXT")

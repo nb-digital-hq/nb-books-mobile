@@ -42,6 +42,7 @@ import '../application/ajustes_de_lectura.dart';
 import '../application/frase_en_pagina.dart';
 import '../application/frases_de_voz.dart';
 import '../application/guardado_de_posicion.dart';
+import '../application/titulo_del_capitulo.dart';
 import 'quien_es_quien_hoja.dart';
 import 'ajustes_de_lectura_sheet.dart';
 import 'lector_html.dart';
@@ -111,7 +112,10 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
   List<double> _inicios = const <double>[];
 
   /// El título de cada recurso del lomo, del índice del libro.
-  final Map<String, String> _titulos = <String, String>{};
+  /// Los capítulos de cada archivo del libro, con dónde empiezan en él, de 0 a 1:
+  /// puede haber varios en uno, o ninguno.
+  final Map<String, List<(double, String)>> _titulos =
+      <String, List<(double, String)>>{};
   Map<String, dynamic>? _pendiente;
 
   // Imagen (PDF y cómic).
@@ -244,10 +248,14 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
         for (final EntradaDelIndice x in a.indice) {
           final Object? h = x.locator['href'];
           if (h is String) {
-            _titulos.putIfAbsent(
-              h.split('#').first,
-              () => tituloDelMotor(x.titulo),
-            );
+            final Object? sitio = x.locator['locations'];
+            final Object? desde = sitio is Map ? sitio['progression'] : null;
+            _titulos
+                .putIfAbsent(h.split('#').first, () => <(double, String)>[])
+                .add((
+                  desde is num ? desde.toDouble() : 0,
+                  tituloDelMotor(x.titulo),
+                ));
           }
         }
       });
@@ -1623,7 +1631,8 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
         'n': paginaEnBarra(v, _paginas),
       });
     }
-    return (_lomo.isEmpty ? null : _titulos[_lomo[_capituloDe(v).$1]]) ??
+    final (int i, double dentro) = _capituloDe(v);
+    return tituloDelCapitulo(_titulos, _lomo, i, dentro) ??
         porcentajeLegible(v);
   }
 
@@ -1666,7 +1675,8 @@ class _LectorScreenState extends ConsumerState<LectorScreen> {
   );
 
   Widget _pie(AjustesDeLectura a, Color texto) {
-    final String titulo = _lomo.isEmpty ? '' : _titulos[_lomo[_capitulo]] ?? '';
+    final String titulo =
+        tituloDelCapitulo(_titulos, _lomo, _capitulo, _progresoCapitulo) ?? '';
     final String donde = a.paginado && _paginasCap > 1
         ? tr('{p} de {n}', <String, Object?>{
             'p': _paginaCap + 1,

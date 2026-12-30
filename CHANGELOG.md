@@ -3,6 +3,20 @@
 All notable changes to NB Books Mobile are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-30
+
+### Fixed
+
+- The remote for reading on the PC reconnects on its own after the screen turns off, and carries on where the PC is. It had
+  to be reconnected by hand, and went back to the point where it was first opened.
+- The home-screen widgets keep up to date, and their buttons respond, when headphones start the app while it is closed.
+- Chapters that share a file, as in Project Gutenberg books, open where they start instead of at the beginning of the
+  file, and the title under the text is that of the chapter you are in. Page lists are no longer listed as chapters.
+- Choosing a chapter from the remote for a book that is not on the phone shows the titles of its chapters, not just
+  numbers, and goes to that chapter on the PC.
+- Your profile, the back arrow and your photo say their name to screen readers.
+- Theme names are shown in English and Portuguese, as on the PC, and quotes use the marks of each language.
+
 ## [1.1.0] - 2026-12-30
 
 ### Added

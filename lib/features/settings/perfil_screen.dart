@@ -75,7 +75,12 @@ class PerfilScreen extends ConsumerWidget {
                               shape: BoxShape.circle,
                               border: Border.all(color: c.bg, width: 2),
                             ),
-                            child: Icon(AppIcons.edit, color: c.ink, size: 14),
+                            child: Icon(
+                              AppIcons.edit,
+                              color: c.ink,
+                              size: 14,
+                              semanticLabel: tr('Cambiar la foto'),
+                            ),
                           ),
                         ),
                       ],

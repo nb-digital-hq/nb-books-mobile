@@ -36,6 +36,7 @@ Una desconexión temporal se indica en el enlace de la barra de Inicio. El Mando
 | `GET /api/v1/manifest?since=N&limit=500` | Cada sincronización, por páginas hasta `hay_mas = false` |
 | `GET /api/v1/catalogo` | La vista "Todo el PC" de Biblioteca, paginada y sin copiarla |
 | `GET /api/v1/buscar` | "Dentro de los libros" en Buscar |
+| `GET /api/v1/indice/{edicion}` | El índice de Leer en el PC cuando el libro no está en el teléfono. Un NB Books anterior a la 1.1.1 responde 404 y se ofrecen sus secciones por número |
 | `GET /api/v1/archivo/{huella}` | Descargar o leer sin descargar, con `Range` para reanudar |
 | `GET /api/v1/portada/{edicion}` | Portadas que faltan de lo elegido |
 | `GET /api/v1/audiolibros` | Tras cada sincronización: los audiolibros de los libros elegidos. Un NB Books anterior a la 1.1.0 responde 404 y no hay lista |
@@ -77,3 +78,6 @@ de su Locator, el estado de la voz, el modo y la inmersión) y envía órdenes: 
 `inmersion`, `pantalla-completa`), `abrir`, `irA`, `irAlLocator`, `desplazar` y `avance`. "Seguir en el PC" manda
 `abrir` y, cuando el estado ya dice que el libro está abierto, `irAlLocator` con la posición del teléfono; "Seguir
 aquí" abre el lector del teléfono en el Locator del estado. El detalle de cada orden es el del documento dueño ([ADR-010](../adr/010-read-on-pc.md)).
+
+Si la conexión se corta (la pantalla apagada, el PC que se reinicia), vuelve sola: hasta cinco intentos, de 300 ms a
+8 s, y otra vez al volver a la app. Al volver no abre de nuevo el libro pedido al entrar: sigue donde va el PC.

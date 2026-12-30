@@ -46,7 +46,31 @@ class MandoScreen extends ConsumerStatefulWidget {
   ConsumerState<MandoScreen> createState() => _MandoScreenState();
 }
 
+/// Cómo se abre el canal con el PC. Las pruebas ponen el suyo.
+typedef AbrirCanal =
+    WebSocketChannel Function(
+      Uri url, {
+      required String fingerprint,
+      required String token,
+    });
+
+final Provider<AbrirCanal> abrirCanalProvider = Provider<AbrirCanal>(
+  (Ref ref) => conectarControl,
+);
+
 class _MandoScreenState extends ConsumerState<MandoScreen> {
+  /// Cuánto se espera antes de cada intento de volver, tras un corte.
+  static const List<int> _esperasMs = <int>[300, 1000, 2000, 4000, 8000];
+
+  AppLifecycleListener? _ciclo;
+  Timer? _reintento;
+  int _intentos = 0;
+  bool _conectando = false;
+
+  /// El libro que se pidió al entrar ya se abrió: al volver de un corte se sigue donde
+  /// vaya el PC, no donde se entró.
+  bool _pedido = false;
+
   WebSocketChannel? _canal;
   StreamSubscription<dynamic>? _sub;
   Map<String, dynamic> _estado = const <String, dynamic>{};
@@ -73,6 +97,8 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
   @override
   void initState() {
     super.initState();
+    // Con la pantalla apagada el sistema corta la conexión: al encenderla se vuelve.
+    _ciclo = AppLifecycleListener(onResume: _volver);
     unawaited(_conectar());
     unawaited(_leerVibracion());
   }
@@ -131,12 +157,52 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
   void dispose() {
     _tomarTeclas(false);
     _envio?.cancel();
+    _ciclo?.dispose();
+    _reintento?.cancel();
     unawaited(_sub?.cancel());
     unawaited(_canal?.sink.close());
     super.dispose();
   }
 
+  void _volver() {
+    if (_conectado) return;
+    _intentos = 0;
+    unawaited(_conectar());
+  }
+
+  /// Se cortó: se vuelve a intentar unas cuantas veces antes de decirlo. Con la pantalla
+  /// apagada se espera a que se encienda.
+  void _seCorto(String aviso) {
+    if (!mounted) return;
+    final bool aLaVista =
+        (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) !=
+        AppLifecycleState.paused;
+    final bool insistir = _pedido && _intentos < _esperasMs.length;
+    setState(() {
+      _conectado = false;
+      _fallo = insistir ? null : aviso;
+    });
+    _reintento?.cancel();
+    if (insistir && aLaVista) {
+      _reintento = Timer(
+        Duration(milliseconds: _esperasMs[_intentos++]),
+        () => unawaited(_conectar()),
+      );
+    }
+  }
+
   Future<void> _conectar() async {
+    if (_conectando) return;
+    _conectando = true;
+    _reintento?.cancel();
+    try {
+      await _abrirCanal();
+    } finally {
+      _conectando = false;
+    }
+  }
+
+  Future<void> _abrirCanal() async {
     // Al reintentar, el aviso de antes se quita: se está intentando otra vez.
     if (_fallo != null) {
       setState(() => _fallo = null);
@@ -151,20 +217,25 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
       return;
     }
     if (pc == null || pc.fingerprint == null) {
-      setState(
-        () => _fallo = tr(
+      _seCorto(
+        tr(
           'No se encuentra el PC. Comprueba que NB Books está abierto, con los teléfonos permitidos, y en la misma red.',
         ),
       );
       return;
     }
     try {
-      final WebSocketChannel c = conectarControl(
+      final WebSocketChannel c = ref.read(abrirCanalProvider)(
         Uri.parse('${pc.wsBaseUrl}/api/v1/control'),
         fingerprint: pc.fingerprint!,
         token: pc.deviceToken,
       );
       await c.ready;
+      if (!mounted) {
+        unawaited(c.sink.close());
+        return;
+      }
+      unawaited(_sub?.cancel());
       _canal = c;
       _sub = c.stream.listen(
         (dynamic m) {
@@ -172,6 +243,7 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
               jsonDecode(m as String) as Map<String, dynamic>;
           if (d['tipo'] == 'estado' && d['estado'] is Map<String, dynamic>) {
             final Map<String, dynamic> e = d['estado'] as Map<String, dynamic>;
+            _intentos = 0;
             setState(() {
               _estado = e;
               _conEstado = true;
@@ -184,26 +256,20 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
             }
           }
         },
-        onDone: () {
-          if (mounted) {
-            setState(() {
-              _conectado = false;
-              _fallo = tr('El PC cortó la conexión.');
-            });
-          }
-        },
+        onDone: () => _seCorto(tr('El PC cortó la conexión.')),
         onError: (Object _) {},
       );
       setState(() {
         _conectado = true;
         _fallo = null;
       });
-      if (widget.abrir != null) {
+      if (widget.abrir != null && !_pedido) {
         _situarAlAbrir = widget.en;
         _ordenar(<String, dynamic>{'tipo': 'abrir', 'edicion': widget.abrir});
       }
+      _pedido = true;
     } catch (_) {
-      setState(() => _fallo = tr('No se pudo conectar con el lector del PC.'));
+      _seCorto(tr('No se pudo conectar con el lector del PC.'));
     }
   }
 
@@ -305,12 +371,13 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
   }
 
   /// El índice del libro que tiene abierto el PC. Si el libro está en el
-  /// teléfono, el índice es el suyo, con cada entrada en su Locator exacto; si
-  /// no, los capítulos por su número.
+  /// teléfono, el índice es el suyo; si no, se le pide al PC. Con un PC que no
+  /// lo da, quedan sus secciones por su número.
   Future<void> _indice() async {
     final Edicion? e = _local();
     final List<(String, Map<String, dynamic>)> entradas =
         <(String, Map<String, dynamic>)>[];
+    List<EntradaDelIndice> del = const <EntradaDelIndice>[];
     final String? ruta =
         e?.ruta ??
         (e == null
@@ -319,23 +386,33 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
     if (e != null && ruta != null) {
       try {
         final Apertura a = await Motor.abrir(ruta, e.tipo);
-        for (final EntradaDelIndice x in a.indice) {
-          entradas.add((
-            ('  ' * x.nivel) + x.titulo,
-            <String, dynamic>{'tipo': 'irAlLocator', 'locator': x.locator},
-          ));
-        }
+        del = a.indice;
         Motor.cerrar(a.id);
       } on MotorException {
-        // Sin índice propio, se ofrecen los capítulos del PC.
+        // Sin índice propio, el del PC.
       }
+    }
+    final String? id = _edicion;
+    final PairedPc? pc = ref.read(syncProvider).pc;
+    if (del.isEmpty && id != null && pc != null) {
+      del = await ref.read(syncRepositoryProvider).indiceDelPc(pc, id);
+    }
+    for (final EntradaDelIndice x in del) {
+      entradas.add((
+        ('  ' * x.nivel) + x.titulo,
+        <String, dynamic>{'tipo': 'irAlLocator', 'locator': x.locator},
+      ));
     }
     if (entradas.isEmpty) {
       final int n = (_estado['capitulosTotales'] as num?)?.toInt() ?? 0;
       for (int k = 0; k < n; k++) {
         entradas.add((
-          tr('Capítulo {n}', <String, Object?>{'n': k + 1}),
-          <String, dynamic>{'tipo': 'irA', 'progresion': (k + 0.01) / n},
+          tr('Sección {n}', <String, Object?>{'n': k + 1}),
+          <String, dynamic>{
+            'tipo': 'irA',
+            'progresion': (k + 0.01) / n,
+            'capitulo': k + 1,
+          },
         ));
       }
     }
@@ -566,8 +643,17 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.text2),
               ),
-              TextButton(onPressed: _conectar, child: Text(tr('Reintentar'))),
+              TextButton(onPressed: _volver, child: Text(tr('Reintentar'))),
             ],
+          ),
+        )
+      else if (!_conectado && _conEstado)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+          child: Text(
+            tr('Conectando con el PC…'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.text2),
           ),
         ),
       Padding(
@@ -603,6 +689,7 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
                 Expanded(
                   child: Slider(
                     value: progreso.clamp(0.0, 1.0),
+                    semanticFormatterCallback: porcentajeLegible,
                     onChanged: !hayLibro
                         ? null
                         : (double v) => setState(
@@ -668,7 +755,7 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '«$frase»',
+                  tr('«{frase}»', <String, Object?>{'frase': frase}),
                   textAlign: TextAlign.center,
                   maxLines: 5,
                   overflow: TextOverflow.ellipsis,
@@ -707,6 +794,7 @@ class _MandoScreenState extends ConsumerState<MandoScreen> {
               Expanded(
                 child: Slider(
                   value: _velocidad.clamp(0.5, 10),
+                  semanticFormatterCallback: (double v) => v.toStringAsFixed(1),
                   min: 0.5,
                   max: 10,
                   label: tr('Velocidad'),

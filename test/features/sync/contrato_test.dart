@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nb_books_mobile/core/motor/motor.dart';
 import 'package:nb_books_mobile/data/db/database.dart';
 import 'package:nb_books_mobile/features/sync/data/sync_repository.dart';
 
@@ -32,6 +33,18 @@ void main() {
     await db.close();
     dir.deleteSync(recursive: true);
   });
+
+  test(
+    'el índice que da el PC trae títulos y sitio; uno anterior, nada',
+    () async {
+      final List<EntradaDelIndice> i = await repo.indiceDelPc(PcFalso.pc, 'e');
+      expect(i, isNotEmpty);
+      expect(i.every((EntradaDelIndice e) => e.titulo.isNotEmpty), isTrue);
+      expect(i.first.locator['href'], isA<String>());
+      pc.sinIndice = true;
+      expect(await repo.indiceDelPc(PcFalso.pc, 'e'), isEmpty);
+    },
+  );
 
   test(
     'el manifiesto grabado por NB Books se aplica como edición del PC',

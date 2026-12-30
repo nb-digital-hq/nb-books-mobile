@@ -12,6 +12,7 @@ const List<String> _guardianes = <String>[
   'licencias',
   'version',
   'docs',
+  'accesible',
 ];
 
 Future<void> main() async {
