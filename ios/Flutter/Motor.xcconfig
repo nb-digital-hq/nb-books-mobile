@@ -1,0 +1,11 @@
+// El motor de lectura va dentro del ejecutable: se compila antes de `flutter build ios`
+// (docs/developer/packaging.md) y el puente lo busca en el propio proceso.
+MOTOR_DESTINO[sdk=iphoneos*] = aarch64-apple-ios
+MOTOR_DESTINO[sdk=iphonesimulator*] = aarch64-apple-ios-sim
+// El simulador se compila solo para los Mac con chip de Apple, como el motor.
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = i386 x86_64
+
+// Nada del código nativo llama a estas funciones, solo Dart al arrancar: sin nombrarlas,
+// el enlazador las da por sobrantes y las quita. `tool/qa/motor_ios.sh` comprueba que están.
+MOTOR_FUNCIONES = -Wl,-u,_frb_create_shutdown_callback -Wl,-u,_frb_dart_fn_deliver_output -Wl,-u,_frb_dart_opaque_dart2rust_encode -Wl,-u,_frb_dart_opaque_drop_thread_box_persistent_handle -Wl,-u,_frb_dart_opaque_rust2dart_decode -Wl,-u,_frb_free_wire_sync_rust2dart_dco -Wl,-u,_frb_free_wire_sync_rust2dart_sse -Wl,-u,_frb_get_rust_content_hash -Wl,-u,_frb_init_frb_dart_api_dl -Wl,-u,_frb_pde_ffi_dispatcher_primary -Wl,-u,_frb_pde_ffi_dispatcher_sync -Wl,-u,_frb_rust_vec_u8_free -Wl,-u,_frb_rust_vec_u8_new -Wl,-u,_frb_rust_vec_u8_resize
+OTHER_LDFLAGS = $(inherited) -force_load $(PROJECT_DIR)/../native/target/$(MOTOR_DESTINO)/release/libnb_books_motor.a $(MOTOR_FUNCIONES)

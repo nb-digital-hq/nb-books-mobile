@@ -3,6 +3,13 @@
 All notable changes to NB Books Mobile are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2027-01-01
+
+### Fixed
+
+- On iPhone and iPad the app stayed on a blank screen: the reading engine was missing from the edition for iOS. Android was
+  not affected.
+
 ## [1.1.1] - 2026-12-30
 
 ### Fixed

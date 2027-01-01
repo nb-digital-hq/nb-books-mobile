@@ -36,8 +36,10 @@ cargo build --release --target aarch64-apple-ios --manifest-path native/Cargo.to
 flutter build ios --release --no-codesign
 ```
 
-`ios/Flutter/Release.xcconfig` enlaza el motor estático. `ediciones.yml` empaqueta el resultado como `.ipa` sin
-firmar. Sin probar en un dispositivo real, y sin PDFium.
+`ios/Flutter/Motor.xcconfig` enlaza el motor dentro del ejecutable y nombra las funciones que llama Dart, para que el
+enlazador no las quite; `tool/qa/motor_ios.sh` comprueba que están. `ediciones.yml` empaqueta el resultado como `.ipa`
+sin firmar y `simulador.yml` abre la app en un iPhone simulado con `tool/qa/iphone.sh`. Sin probar en un dispositivo
+real, y sin PDFium.
 
 ## Íconos
 

@@ -34,6 +34,8 @@ jobs:
       - name: Motor de lectura para iOS
         run: cargo build --release --target aarch64-apple-ios --manifest-path native/Cargo.toml
       - run: flutter build ios --release --no-codesign
+      - name: El motor va dentro de la app
+        run: bash tool/qa/motor_ios.sh build/ios/iphoneos/Runner.app
       - name: Empaquetar .ipa
         run: |
           version=$(grep '^version:' pubspec.yaml | sed -E 's/version: ([0-9.]+).*/\1/')

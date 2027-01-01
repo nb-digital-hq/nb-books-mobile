@@ -99,11 +99,11 @@ Descarga desde la página de publicaciones y comprueba con `SHA256SUMS` y su fir
 
 | Dispositivo | Paquete |
 |---|---|
-| La mayoría de teléfonos Android (64 bits) | `NB-Books-Mobile-1.1.1-arm64-v8a.apk` |
-| Teléfonos Android antiguos de 32 bits | `NB-Books-Mobile-1.1.1-armeabi-v7a.apk` |
-| Emuladores de Android, Chromebook con Intel o AMD | `NB-Books-Mobile-1.1.1-x86_64.apk` |
-| Cualquier dispositivo Android | `NB-Books-Mobile-1.1.1-universal.apk` |
-| iPhone y iPad | `NB-Books-Mobile-1.1.1-ios-unsigned.ipa` (**sin probar**) |
+| La mayoría de teléfonos Android (64 bits) | `NB-Books-Mobile-1.1.2-arm64-v8a.apk` |
+| Teléfonos Android antiguos de 32 bits | `NB-Books-Mobile-1.1.2-armeabi-v7a.apk` |
+| Emuladores de Android, Chromebook con Intel o AMD | `NB-Books-Mobile-1.1.2-x86_64.apk` |
+| Cualquier dispositivo Android | `NB-Books-Mobile-1.1.2-universal.apk` |
+| iPhone y iPad | `NB-Books-Mobile-1.1.2-ios-unsigned.ipa` (**sin probar**) |
 
 Android 7.0 o posterior es la plataforma verificada. La edición para iOS se publica **sin probar en un dispositivo
 real**, sin firma de Apple y sin PDF: hay que firmarla para instalarla. Las teclas de volumen en Leer en el PC y el

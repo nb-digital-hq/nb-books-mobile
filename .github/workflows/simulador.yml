@@ -1,0 +1,45 @@
+name: Simulador de iPhone
+
+# Abre la app en un iPhone simulado y guarda capturas. No sustituye a un
+# iPhone real (sin huella, camara ni tienda), pero dice si arranca y se ve.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.50.1"
+
+jobs:
+  iphone:
+    name: iPhone simulado
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.0
+          targets: aarch64-apple-ios-sim
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - name: Motor de lectura para el simulador
+        run: cargo build --release --target aarch64-apple-ios-sim --manifest-path native/Cargo.toml
+      - run: flutter build ios --simulator --debug
+      - name: El motor va dentro de la app
+        run: bash tool/qa/motor_ios.sh build/ios/iphonesimulator/Runner.app
+      - name: Abrir y capturar
+        run: bash tool/qa/iphone.sh build/ios/iphonesimulator/Runner.app capturas
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-simulado
+          path: capturas
+          if-no-files-found: warn

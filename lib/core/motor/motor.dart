@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show ExternalLibrary;
 import 'package:path_provider/path_provider.dart';
 
 import 'puente/api.dart' as nativo;
@@ -100,7 +102,13 @@ abstract final class Motor {
     if (_listo) {
       return;
     }
-    await MotorNativo.init();
+    // En iOS el motor va dentro del ejecutable (`ios/Flutter/Motor.xcconfig`); sin
+    // decirlo, el puente busca un framework aparte y la app no pasa del arranque.
+    await MotorNativo.init(
+      externalLibrary: Platform.isIOS
+          ? ExternalLibrary.process(iKnowHowToUseIt: true)
+          : null,
+    );
     final Directory cache = await getApplicationCacheDirectory();
     nativo.preparar(cache: '${cache.path}/motor');
     _listo = true;
